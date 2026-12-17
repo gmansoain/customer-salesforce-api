@@ -1,0 +1,578 @@
+#%RAML 1.0
+title: Customer Salesforce API
+version: v1
+baseUri: http://api-{environment}.gon.com/v1
+baseUriParameters:
+  environment:
+    displayName: Environment
+    description: Environment the API is called in. Use `prod` for live CRM data.
+    type: string
+    enum: [dev, test, uat, prod]
+    example: prod
+mediaType: application/json
+protocols: [HTTP]
+description: |
+  Provides create, read, update and delete access to customer accounts, contacts and support cases held in the CRM (customer relationship management) system of record.
+  The Customers, Orders and Payments process APIs call it to read and maintain CRM records without connecting to the CRM themselves.
+  This is version 1 (`v1`) of the API.
+documentation:
+  - title: Overview
+    content: !include documentation/overview.md
+  - title: Getting Started
+    content: !include documentation/getting-started.md
+  - title: Authentication
+    content: !include documentation/authentication.md
+  - title: Environments
+    content: !include documentation/environments.md
+  - title: Errors
+    content: !include documentation/errors.md
+  - title: Changelog
+    content: !include documentation/changelog.md
+  - title: Support
+    content: !include documentation/support.md
+  - title: Rate Limits
+    content: !include documentation/rate-limits.md
+uses:
+  common: exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-fragments/2.0.0/ecommerce-common-fragments.raml
+  errors: exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-errors/1.1.0/ecommerce-common-errors.raml
+  security: exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-security/1.0.1/ecommerce-common-security.raml
+  ct: libraries/common-types.raml
+  rt: libraries/resource-types.raml
+(common.layer): system-api
+(common.domain): customer
+(common.lifecycle): stable
+(common.slaTier): silver
+(common.owner): mule-ecommerce-sales@gon.com
+(common.compliance):
+  regulations: [GDPR]
+  notes: Account and contact records hold personal data. Fields that carry personal data start their description with `Sensitive (PII):`.
+securedBy: [security.mulesoftClientId]
+types:
+  Account: !include dataTypes/Account.raml
+  AccountInput: !include dataTypes/AccountInput.raml
+  AccountPatch: !include dataTypes/AccountPatch.raml
+  Case: !include dataTypes/Case.raml
+  CaseInput: !include dataTypes/CaseInput.raml
+  CasePatch: !include dataTypes/CasePatch.raml
+  Contact: !include dataTypes/Contact.raml
+  ContactInput: !include dataTypes/ContactInput.raml
+  ContactPatch: !include dataTypes/ContactPatch.raml
+
+/alive:
+  displayName: Liveness Probe
+  description: |
+    Reports whether the API process is running, for load balancers and monitoring tools.
+    It is unauthenticated and does not call the CRM.
+  securedBy: [null]
+  get:
+    displayName: Check Liveness
+    description: |
+      Returns the API name, version, runtime version and the status `OK` while the process is running.
+      It checks no downstream system.
+    is: [common.internalOperation]
+    responses:
+      200:
+        description: The API process is running.
+        body:
+          application/json:
+            type: common.HealthAlive
+            examples:
+              health-alive-ok:
+                displayName: Process Running
+                description: The API process is running and able to serve requests.
+                value: !include examples/health-alive-ok.json
+/ready:
+  displayName: Readiness Probe
+  description: |
+    Reports whether the API can serve business requests, by checking the CRM system it depends on.
+    It is unauthenticated.
+  securedBy: [null]
+  get:
+    displayName: Check Readiness
+    description: |
+      Returns `200` with the overall status `OK` when the CRM is reachable, and `503` with the status `OFFLINE` when it is not.
+      The `dependencies` array lists each checked system and its status.
+    is: [common.internalOperation]
+    responses:
+      200:
+        description: The API and the CRM it depends on are healthy.
+        body:
+          application/json:
+            type: common.HealthReady
+            examples:
+              health-ready-ok:
+                displayName: All Dependencies Up
+                description: The CRM responds, so the API is ready to serve requests.
+                value: !include examples/health-ready-ok.json
+      503:
+        description: The CRM is down, so the API cannot serve business requests.
+        body:
+          application/json:
+            type: common.HealthReady
+            examples:
+              health-ready-offline:
+                displayName: CRM Down
+                description: The CRM does not respond, so the API reports itself offline.
+                value: !include examples/health-ready-offline.json
+/accounts:
+  displayName: Accounts
+  description: |
+    Companies and organisations the business sells to or works with.
+    Each account can have contacts and support cases.
+  type:
+    rt.collection:
+      plural: accounts
+      pluralTitle: Accounts
+      singular: account
+      singularTitle: Account
+      itemType: Account
+      inputType: AccountInput
+      exampleId: 001Qy00000KpLx7IAF
+  get:
+    responses:
+      200:
+        body:
+          application/json:
+            examples:
+              accounts-list-empty:
+                displayName: No Accounts
+                description: No account exists, so the response is an empty array.
+                value: !include examples/accounts-list-empty.json
+              accounts-list-single:
+                displayName: One Account
+                description: A page holding one direct customer in the UK.
+                value: !include examples/accounts-list-single.json
+              accounts-list-paginated:
+                displayName: Several Accounts
+                description: A page of three accounts from the UK, Spain and Italy.
+                value: !include examples/accounts-list-paginated.json
+  post:
+    body:
+      application/json:
+        examples:
+          account-input-new-gb:
+            displayName: New UK Customer
+            description: Request to create a direct customer in Manchester, UK.
+            value: !include examples/account-input-new-gb.json
+          account-input-new-es:
+            displayName: New Spanish Prospect
+            description: Request to create a prospect in Madrid, Spain.
+            value: !include examples/account-input-new-es.json
+    responses:
+      201:
+        body:
+          application/json:
+            examples:
+              account-created-gb:
+                displayName: UK Customer Created
+                description: The stored account returned after the UK customer is created.
+                value: !include examples/account-created-gb.json
+      400:
+        body:
+          application/json:
+            examples:
+              error-invalid-phone:
+                displayName: Invalid Phone Number
+                description: Account creation rejected because the phone number is not in E.164 format.
+                value: !include examples/error-invalid-phone.json
+  /{accountId}:
+    displayName: Account
+    description: A single account, identified by the identifier the CRM assigned to it.
+    uriParameters:
+      accountId:
+        displayName: Account Identifier
+        description: Identifier of the account, as returned when the account was created.
+        type: ct.RecordId
+        required: true
+        example: 001Qy00000KpLx7IAF
+    type:
+      rt.collection-item:
+        plural: accounts
+        pluralTitle: Accounts
+        singular: account
+        singularTitle: Account
+        itemType: Account
+        patchType: AccountPatch
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              examples:
+                account-prospect-es:
+                  displayName: Spanish Prospect
+                  description: A prospect account in Madrid, Spain.
+                  value: !include examples/account-prospect-es.json
+        404:
+          body:
+            application/json:
+              examples:
+                error-account-not-found:
+                  displayName: Account Not Found
+                  description: No account exists with the requested identifier.
+                  value: !include examples/error-account-not-found.json
+    patch:
+      body:
+        application/merge-patch+json:
+          examples:
+            account-input-update-it:
+              displayName: Change Phone and Description
+              description: Updates the phone number and the description of an Italian account.
+              value: !include examples/account-input-update-it.json
+      responses:
+        200:
+          body:
+            application/json:
+              examples:
+                account-updated-it:
+                  displayName: Italian Account Updated
+                  description: The Italian account after its phone number and description change.
+                  value: !include examples/account-updated-it.json
+        400:
+          body:
+            application/json:
+              examples:
+                error-invalid-phone:
+                  displayName: Invalid Phone Number
+                  description: Account update rejected because the phone number is not in E.164 format.
+                  value: !include examples/error-invalid-phone.json
+        404:
+          body:
+            application/json:
+              examples:
+                error-account-not-found:
+                  displayName: Account Not Found
+                  description: No account exists with the requested identifier, so nothing is updated.
+                  value: !include examples/error-account-not-found.json
+    delete:
+      responses:
+        404:
+          body:
+            application/json:
+              examples:
+                error-account-not-found:
+                  displayName: Account Not Found
+                  description: No account exists with the requested identifier, so nothing is deleted.
+                  value: !include examples/error-account-not-found.json
+/cases:
+  displayName: Cases
+  description: |
+    Customer issues and requests that are tracked until they are resolved.
+    A case can be linked to an account and to the contact who raised it.
+  type:
+    rt.collection:
+      plural: cases
+      pluralTitle: Cases
+      singular: case
+      singularTitle: Case
+      itemType: Case
+      inputType: CaseInput
+      exampleId: 500Qy00000Nw4RdIAJ
+  get:
+    queryParameters:
+      accountId:
+        displayName: Account Identifier
+        description: Returns only the cases linked to this account. Cases of every account are returned when it is absent.
+        type: ct.RecordId
+        required: false
+        example: 001Qy00000KpLx7IAF
+      contactId:
+        displayName: Contact Identifier
+        description: Returns only the cases raised by this contact. Cases of every contact are returned when it is absent.
+        type: ct.RecordId
+        required: false
+        example: 003Qy00000Lm9TcIAJ
+    responses:
+      200:
+        body:
+          application/json:
+            examples:
+              cases-list-empty:
+                displayName: No Cases
+                description: No case matches the filters, so the response is an empty array.
+                value: !include examples/cases-list-empty.json
+              cases-list-single:
+                displayName: One Case
+                description: A page holding one new high-priority case in the UK.
+                value: !include examples/cases-list-single.json
+              cases-list-paginated:
+                displayName: Several Cases
+                description: A page of three cases from the UK, Spain and Italy.
+                value: !include examples/cases-list-paginated.json
+  post:
+    body:
+      application/json:
+        examples:
+          case-input-new-gb:
+            displayName: New UK Case
+            description: Request to open a high-priority case about an undelivered parcel in the UK.
+            value: !include examples/case-input-new-gb.json
+          case-input-new-es:
+            displayName: New Spanish Case
+            description: Request to open a case about a duplicate charge in Spain, linked to an account only.
+            value: !include examples/case-input-new-es.json
+    responses:
+      201:
+        body:
+          application/json:
+            examples:
+              case-created-gb:
+                displayName: UK Case Opened
+                description: The stored case returned after the UK case is opened, with the default status applied.
+                value: !include examples/case-created-gb.json
+      400:
+        body:
+          application/json:
+            examples:
+              error-invalid-case-status:
+                displayName: Invalid Case Status
+                description: Case creation rejected because the status is not one of the allowed values.
+                value: !include examples/error-invalid-case-status.json
+  /{caseId}:
+    displayName: Case
+    description: A single case, identified by the identifier the CRM assigned to it.
+    uriParameters:
+      caseId:
+        displayName: Case Identifier
+        description: Identifier of the case, as returned when the case was opened.
+        type: ct.RecordId
+        required: true
+        example: 500Qy00000Nw4RdIAJ
+    type:
+      rt.collection-item:
+        plural: cases
+        pluralTitle: Cases
+        singular: case
+        singularTitle: Case
+        itemType: Case
+        patchType: CasePatch
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              examples:
+                case-working-es:
+                  displayName: Spanish Case in Progress
+                  description: A case in Spain that an agent is working on, linked to an account only.
+                  value: !include examples/case-working-es.json
+        404:
+          body:
+            application/json:
+              examples:
+                error-case-not-found:
+                  displayName: Case Not Found
+                  description: No case exists with the requested identifier.
+                  value: !include examples/error-case-not-found.json
+    patch:
+      body:
+        application/merge-patch+json:
+          examples:
+            case-input-update-it:
+              displayName: Close Case
+              description: Closes an Italian case by changing its status.
+              value: !include examples/case-input-update-it.json
+      responses:
+        200:
+          body:
+            application/json:
+              examples:
+                case-updated-it:
+                  displayName: Italian Case Closed
+                  description: The Italian case after it is closed, with its closing instant.
+                  value: !include examples/case-updated-it.json
+        400:
+          body:
+            application/json:
+              examples:
+                error-invalid-case-status:
+                  displayName: Invalid Case Status
+                  description: Case update rejected because the status is not one of the allowed values.
+                  value: !include examples/error-invalid-case-status.json
+        404:
+          body:
+            application/json:
+              examples:
+                error-case-not-found:
+                  displayName: Case Not Found
+                  description: No case exists with the requested identifier, so nothing is updated.
+                  value: !include examples/error-case-not-found.json
+    delete:
+      responses:
+        404:
+          body:
+            application/json:
+              examples:
+                error-case-not-found:
+                  displayName: Case Not Found
+                  description: No case exists with the requested identifier, so nothing is deleted.
+                  value: !include examples/error-case-not-found.json
+/contacts:
+  displayName: Contacts
+  description: |
+    People at accounts that the business deals with.
+    A contact can belong to an account, and it holds personal data.
+  type:
+    rt.collection:
+      plural: contacts
+      pluralTitle: Contacts
+      singular: contact
+      singularTitle: Contact
+      itemType: Contact
+      inputType: ContactInput
+      exampleId: 003Qy00000Lm9TcIAJ
+  get:
+    queryParameters:
+      accountId:
+        displayName: Account Identifier
+        description: Returns only the contacts that belong to this account. Contacts of every account are returned when it is absent.
+        type: ct.RecordId
+        required: false
+        example: 001Qy00000KpLx7IAF
+      email:
+        displayName: Email Address
+        description: Returns only the contact with this exact email address, matched case-insensitively. Contacts of every email are returned when it is absent. A caller combining this with `accountId` gets the contact that matches both.
+        type: ct.Email
+        required: false
+        example: oliver.whitfield@northgate-electronics.example
+    responses:
+      200:
+        body:
+          application/json:
+            examples:
+              contacts-list-empty:
+                displayName: No Contacts
+                description: No contact matches the filter, so the response is an empty array.
+                value: !include examples/contacts-list-empty.json
+              contacts-list-single:
+                displayName: One Contact
+                description: A page holding one procurement manager in the UK.
+                value: !include examples/contacts-list-single.json
+              contacts-list-paginated:
+                displayName: Several Contacts
+                description: A page of three contacts from the UK, Spain and Italy.
+                value: !include examples/contacts-list-paginated.json
+  post:
+    body:
+      application/json:
+        examples:
+          contact-input-new-gb:
+            displayName: New UK Contact
+            description: Request to create a procurement manager at the UK customer.
+            value: !include examples/contact-input-new-gb.json
+          contact-input-new-es:
+            displayName: New Spanish Contact
+            description: Request to create a purchasing lead in Spain who opted out of email.
+            value: !include examples/contact-input-new-es.json
+    responses:
+      201:
+        body:
+          application/json:
+            examples:
+              contact-created-gb:
+                displayName: UK Contact Created
+                description: The stored contact returned after the UK contact is created.
+                value: !include examples/contact-created-gb.json
+      400:
+        body:
+          application/json:
+            examples:
+              error-invalid-phone:
+                displayName: Invalid Phone Number
+                description: Contact creation rejected because the phone number is not in E.164 format.
+                value: !include examples/error-invalid-phone.json
+      409:
+        body:
+          application/json:
+            examples:
+              error-duplicate-contact:
+                displayName: Duplicate Email Address
+                description: Contact creation rejected because another contact already uses the email address.
+                value: !include examples/error-duplicate-contact.json
+  /{contactId}:
+    displayName: Contact
+    description: A single contact, identified by the identifier the CRM assigned to it.
+    uriParameters:
+      contactId:
+        displayName: Contact Identifier
+        description: Identifier of the contact, as returned when the contact was created.
+        type: ct.RecordId
+        required: true
+        example: 003Qy00000Lm9TcIAJ
+    type:
+      rt.collection-item:
+        plural: contacts
+        pluralTitle: Contacts
+        singular: contact
+        singularTitle: Contact
+        itemType: Contact
+        patchType: ContactPatch
+    get:
+      responses:
+        200:
+          body:
+            application/json:
+              examples:
+                contact-opted-out-es:
+                  displayName: Spanish Contact Opted Out
+                  description: A contact in Spain who asked not to receive email and has no work phone.
+                  value: !include examples/contact-opted-out-es.json
+        404:
+          body:
+            application/json:
+              examples:
+                error-contact-not-found:
+                  displayName: Contact Not Found
+                  description: No contact exists with the requested identifier.
+                  value: !include examples/error-contact-not-found.json
+    patch:
+      body:
+        application/merge-patch+json:
+          examples:
+            contact-input-update-it:
+              displayName: Change Job Title and Mobile
+              description: Updates the job title and adds a mobile number for an Italian contact.
+              value: !include examples/contact-input-update-it.json
+      responses:
+        200:
+          body:
+            application/json:
+              examples:
+                contact-updated-it:
+                  displayName: Italian Contact Updated
+                  description: The Italian contact after the job title and mobile number change.
+                  value: !include examples/contact-updated-it.json
+        400:
+          body:
+            application/json:
+              examples:
+                error-invalid-phone:
+                  displayName: Invalid Phone Number
+                  description: Contact update rejected because the phone number is not in E.164 format.
+                  value: !include examples/error-invalid-phone.json
+        404:
+          body:
+            application/json:
+              examples:
+                error-contact-not-found:
+                  displayName: Contact Not Found
+                  description: No contact exists with the requested identifier, so nothing is updated.
+                  value: !include examples/error-contact-not-found.json
+        409:
+          body:
+            application/json:
+              examples:
+                error-duplicate-contact:
+                  displayName: Duplicate Email Address
+                  description: Contact update rejected because another contact already uses the email address.
+                  value: !include examples/error-duplicate-contact.json
+    delete:
+      responses:
+        404:
+          body:
+            application/json:
+              examples:
+                error-contact-not-found:
+                  displayName: Contact Not Found
+                  description: No contact exists with the requested identifier, so nothing is deleted.
+                  value: !include examples/error-contact-not-found.json

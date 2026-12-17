@@ -1,0 +1,51 @@
+#%RAML 1.0 SecurityScheme
+
+uses:
+  errors: /exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-errors/1.1.0/ecommerce-common-errors.raml
+
+displayName: MuleSoft Client ID Enforcement
+description: |
+  Consumers authenticate by presenting the `client_id` and `client_secret`
+  issued when their contract against this API was approved in Anypoint
+  Exchange. Enforced by the API Manager Client ID Enforcement policy.
+
+  This is the org-standard scheme for Process and System APIs. There is no
+  token exchange — credentials are sent on every request.
+type: Pass Through
+describedBy:
+  headers:
+    client_id:
+      displayName: Client ID
+      description: The consumer's `client_id` as issued in Anypoint Exchange.
+      type: string
+      example: 1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d
+    client_secret:
+      displayName: Client Secret
+      description: The consumer's `client_secret` as issued in Anypoint Exchange.
+      type: string
+      example: 9f8e7d6c5b4a39281706f5e4d3c2b1a0
+  responses:
+    401:
+      description: Missing or invalid `client_id` / `client_secret`.
+      body:
+        application/json:
+          type: errors.ErrorResponse
+          example:
+            errorCategory: AUTHENTICATION_ERROR
+            errorCode: DOMAIN-AUTH-001
+            message: Authentication required.
+            correlationId: d0e1f2a3-b4c5-4678-3456-901234567890
+            timestamp: "2026-10-11T08:06:39Z"
+    403:
+      description: |
+        Credentials are valid but the consumer's contract does not grant
+        access to this resource or operation.
+      body:
+        application/json:
+          type: errors.ErrorResponse
+          example:
+            errorCategory: AUTHORIZATION_ERROR
+            errorCode: DOMAIN-AUTHZ-001
+            message: Operation not permitted.
+            correlationId: e1f2a3b4-c5d6-4789-4567-012345678901
+            timestamp: "2026-10-11T09:19:55Z"

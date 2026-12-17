@@ -1,0 +1,50 @@
+#%RAML 1.0 DataType
+uses:
+  ct: ../libraries/common-types.raml
+displayName: Case
+description: Case as returned by the API. Extends Case Input with the identifiers, closure state and audit instants that the CRM assigns.
+type: CaseInput
+additionalProperties: true
+properties:
+  caseId:
+    displayName: Case Identifier
+    description: Identifier the CRM assigns to the case when it is opened.
+    type: ct.RecordId
+    required: true
+    example: 500Qy00000Nw4RdIAJ
+  caseNumber:
+    displayName: Case Number
+    description: Eight-digit reference number of the case, shown to customers and agents.
+    type: string
+    pattern: '^\d{8}$'
+    required: true
+    example: "00001042"
+  isClosed:
+    displayName: Is Closed
+    description: Whether the case is closed. It is `true` exactly when the status is `CLOSED`.
+    type: boolean
+    required: true
+    example: false
+  createdAt:
+    displayName: Created At
+    description: Instant the case was opened, in ISO 8601 UTC.
+    type: datetime
+    required: true
+    example: "2026-12-01T08:47:12Z"
+  closedAt:
+    displayName: Closed At
+    description: Instant the case was closed, in ISO 8601 UTC. Absent while the case is open.
+    type: datetime
+    required: false
+    example: "2026-12-02T09:30:14Z"
+  lastModifiedAt:
+    displayName: Last Modified At
+    description: Instant the case was last changed, in ISO 8601 UTC.
+    type: datetime
+    required: true
+    example: "2026-12-01T08:47:12Z"
+examples:
+  case-created-gb:
+    displayName: UK Case Opened
+    description: The stored case returned after the UK case is opened, with the default status applied.
+    value: !include ../examples/case-created-gb.json

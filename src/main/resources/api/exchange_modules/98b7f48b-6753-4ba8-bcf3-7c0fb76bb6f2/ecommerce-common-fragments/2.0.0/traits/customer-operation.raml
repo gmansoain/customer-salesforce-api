@@ -1,0 +1,14 @@
+#%RAML 1.0 Trait
+displayName: Customer Operation
+description: |
+  Marks an operation of an Experience API: a channel-facing capability offered
+  to shoppers, such as browsing the catalogue or managing a cart. Every
+  operation of an Experience API carries this trait, whatever its HTTP method.
+  Process and System APIs do not use it; their operations use `internalOperation`.
+
+  Sets `audience` and `compliance` only. `slaTier` and `owner` are per-API
+  facts declared once at the API root, so this trait does not repeat them.
+(audience): external
+(compliance):
+  regulations: [GDPR, PCI-DSS]
+  notes: GDPR applies to any personal data; PCI-DSS applies if card data is handled. Never expose personal data beyond what the caller owns, or a full card number.

@@ -1,0 +1,50 @@
+#%RAML 1.0 SecurityScheme
+uses:
+  errors: /exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-errors/1.1.0/ecommerce-common-errors.raml
+
+displayName: HTTP Basic Authentication
+description: |
+  Consumers send `Authorization: Basic <base64(username:password)>` on every
+  request. Credentials travel on each call, so HTTPS is mandatory.
+
+  Not used by any API today. Prefer `oauth2` or `jwt` for new consumer-facing
+  APIs; use this only where a consumer cannot support a token flow.
+type: Basic Authentication
+describedBy:
+  headers:
+    Authorization:
+      displayName: Authorization
+      description: Base64-encoded `username:password`.
+      type: string
+      pattern: '^Basic [A-Za-z0-9+/]+=*$'
+      example: Basic ZXhhbXBsZTpleGFtcGxl
+  responses:
+    401:
+      description: |
+        Credentials missing or invalid. `WWW-Authenticate` carries the
+        challenge the client must answer.
+      headers:
+        WWW-Authenticate:
+          description: Basic challenge.
+          type: string
+          example: Basic realm="ecommerce"
+      body:
+        application/json:
+          type: errors.ErrorResponse
+          example:
+            errorCategory: AUTHENTICATION_ERROR
+            errorCode: DOMAIN-AUTH-001
+            message: Authentication required.
+            correlationId: d0e1f2a3-b4c5-4678-3456-901234567890
+            timestamp: "2026-12-01T09:00:00Z"
+    403:
+      description: Credentials are valid but the account is not authorised for this operation.
+      body:
+        application/json:
+          type: errors.ErrorResponse
+          example:
+            errorCategory: AUTHORIZATION_ERROR
+            errorCode: DOMAIN-AUTHZ-001
+            message: Operation not permitted.
+            correlationId: e1f2a3b4-c5d6-4789-4567-012345678901
+            timestamp: "2026-12-01T09:00:00Z"

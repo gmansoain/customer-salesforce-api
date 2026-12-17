@@ -1,0 +1,27 @@
+{
+  "main": "ecommerce-common-security.raml",
+  "assetId": "ecommerce-common-security",
+  "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+  "version": "1.0.1",
+  "name": "E-commerce Common Security",
+  "classifier": "raml-fragment",
+  "apiVersion": "v1",
+  "tags": [
+    "common",
+    "security",
+    "auth",
+    "shared"
+  ],
+  "categories": {
+    "Business Domain": ["commons"]
+  },
+  "dependencies": [
+    {
+      "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+      "assetId": "ecommerce-common-errors",
+      "version": "1.1.0",
+      "classifier": "raml",
+      "packaging": "zip"
+    }
+  ]
+}

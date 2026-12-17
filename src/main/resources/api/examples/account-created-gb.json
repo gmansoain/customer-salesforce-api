@@ -1,0 +1,25 @@
+{
+  "accountId": "001Qy00000KpLx7IAF",
+  "name": "Northgate Electronics Ltd",
+  "accountType": "CUSTOMER_DIRECT",
+  "industry": "Electronics",
+  "phone": "+441614960123",
+  "website": "https://www.northgate-electronics.example",
+  "billingAddress": {
+    "street": "27 Oldham Street",
+    "city": "Manchester",
+    "stateProvince": "Greater Manchester",
+    "postalCode": "M4 1LE",
+    "countryCode": "GB"
+  },
+  "shippingAddress": {
+    "street": "Unit 4, Trafford Park Road",
+    "city": "Manchester",
+    "stateProvince": "Greater Manchester",
+    "postalCode": "M17 1PA",
+    "countryCode": "GB"
+  },
+  "description": "Retailer of consumer electronics with six stores in the North West of England. Trade orders are placed through the partner portal.",
+  "createdAt": "2026-11-24T09:12:41Z",
+  "lastModifiedAt": "2026-11-24T09:12:41Z"
+}

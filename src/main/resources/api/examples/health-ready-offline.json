@@ -1,0 +1,13 @@
+{
+  "apiName": "customer-salesforce-api",
+  "apiVersion": "1.0.0",
+  "dependencies": [
+    {
+      "name": "CRM",
+      "status": "DOWN"
+    }
+  ],
+  "runtime": "4.6.0",
+  "status": "OFFLINE",
+  "timeStamp": "2026-12-02T09:18:02.406Z"
+}

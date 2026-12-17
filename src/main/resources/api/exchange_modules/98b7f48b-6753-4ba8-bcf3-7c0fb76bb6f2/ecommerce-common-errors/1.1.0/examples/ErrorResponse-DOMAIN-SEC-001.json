@@ -1,0 +1,7 @@
+{
+  "errorCategory": "SECURITY_VIOLATION",
+  "errorCode": "DOMAIN-SEC-001",
+  "message": "Rate limit exceeded.",
+  "correlationId": "3c9e7a1f-6b2d-4f85-a0c4-9d1e5b7f2a68",
+  "timestamp": "2026-12-02T11:05:37Z"
+}

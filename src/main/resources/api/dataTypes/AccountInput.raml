@@ -1,0 +1,19 @@
+#%RAML 1.0 DataType
+displayName: Account Input
+description: Fields a consumer supplies when creating an account, which is a company or organisation the business sells to or works with.
+type: AccountPatch
+additionalProperties: false
+properties:
+  name:
+    displayName: Account Name
+    description: Legal or trading name of the company or organisation. Up to 255 characters.
+    type: string
+    minLength: 1
+    maxLength: 255
+    required: true
+    example: Northgate Electronics Ltd
+examples:
+  account-input-new-gb:
+    displayName: New UK Customer
+    description: Request to create a direct customer in Manchester, UK.
+    value: !include ../examples/account-input-new-gb.json

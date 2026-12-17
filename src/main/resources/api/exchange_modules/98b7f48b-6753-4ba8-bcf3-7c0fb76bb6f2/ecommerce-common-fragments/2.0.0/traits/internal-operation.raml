@@ -1,0 +1,11 @@
+#%RAML 1.0 Trait
+displayName: Internal Operation
+description: |
+  Marks an operation of a Process or System API. Every operation of these
+  layers carries this trait, whatever its HTTP method. Such operations are
+  called by other Mule APIs and are not offered to customers or partners.
+  The `/alive` and `/ready` probes also use it.
+
+  Sets `audience` only. `slaTier` and `owner` are per-API facts declared once
+  at the API root, so this trait does not repeat them.
+(audience): internal

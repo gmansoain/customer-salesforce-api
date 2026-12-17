@@ -1,0 +1,22 @@
+{
+  "main": "ecommerce-common-fragments.raml",
+  "assetId": "ecommerce-common-fragments",
+  "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+  "version": "2.0.0",
+  "name": "E-commerce Common Fragments",
+  "classifier": "raml-fragment",
+  "apiVersion": "v1",
+  "tags": [
+    "common",
+    "traits",
+    "pagination",
+    "correlation",
+    "health",
+    "annotations",
+    "governance",
+    "shared"
+  ],
+  "categories": {
+    "Business Domain": ["commons"]
+  }
+}

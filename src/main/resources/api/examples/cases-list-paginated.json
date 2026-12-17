@@ -1,0 +1,43 @@
+[
+  {
+    "caseId": "500Qy00000Nw4RdIAJ",
+    "caseNumber": "00001042",
+    "subject": "Replacement charger not delivered",
+    "description": "The customer ordered a replacement charger on 24 November and has not received it. The tracking page has shown the parcel as dispatched for six days.",
+    "status": "NEW",
+    "priority": "HIGH",
+    "origin": "EMAIL",
+    "accountId": "001Qy00000KpLx7IAF",
+    "contactId": "003Qy00000Lm9TcIAJ",
+    "isClosed": false,
+    "createdAt": "2026-12-01T08:47:12Z",
+    "lastModifiedAt": "2026-12-01T08:47:12Z"
+  },
+  {
+    "caseId": "500Qy00000Tv7KmIAL",
+    "caseNumber": "00001043",
+    "subject": "Cargo duplicado en el pedido",
+    "description": "El cliente indica que le han cobrado dos veces el pedido del 28 de noviembre. Adjunta el justificante bancario de ambos cargos.",
+    "status": "WORKING",
+    "priority": "MEDIUM",
+    "origin": "WEB",
+    "accountId": "001Qy00000Mt3HaIAJ",
+    "isClosed": false,
+    "createdAt": "2026-12-01T10:15:33Z",
+    "lastModifiedAt": "2026-12-01T13:02:47Z"
+  },
+  {
+    "caseId": "500Qy00000Xa5GhIAR",
+    "caseNumber": "00001044",
+    "subject": "Richiesta di rimborso per articolo difettoso",
+    "description": "Il cliente segnala che il trapano ricevuto il 25 novembre non si accende e chiede il rimborso. Ha inviato le foto del prodotto.",
+    "status": "ESCALATED",
+    "priority": "HIGH",
+    "origin": "PHONE",
+    "accountId": "001Qy00000Rz8WqIAN",
+    "contactId": "003Qy00000Sk6BxIAR",
+    "isClosed": false,
+    "createdAt": "2026-12-01T15:22:08Z",
+    "lastModifiedAt": "2026-12-02T08:05:41Z"
+  }
+]

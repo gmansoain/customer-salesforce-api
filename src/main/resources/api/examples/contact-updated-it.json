@@ -1,0 +1,20 @@
+{
+  "contactId": "003Qy00000Sk6BxIAR",
+  "firstName": "Matteo",
+  "lastName": "Ricci",
+  "email": "matteo.ricci@ferramenta-rossi.example",
+  "phone": "+390289012346",
+  "mobilePhone": "+393487205516",
+  "jobTitle": "Direttore Acquisti",
+  "accountId": "001Qy00000Rz8WqIAN",
+  "mailingAddress": {
+    "street": "Via Torino 54",
+    "city": "Milano",
+    "stateProvince": "MI",
+    "postalCode": "20123",
+    "countryCode": "IT"
+  },
+  "hasOptedOutOfEmail": false,
+  "createdAt": "2026-11-27T11:02:30Z",
+  "lastModifiedAt": "2026-12-01T16:41:18Z"
+}

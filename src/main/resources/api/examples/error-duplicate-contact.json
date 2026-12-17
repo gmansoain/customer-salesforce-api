@@ -1,0 +1,14 @@
+{
+  "errorCategory": "BUSINESS_RULE_VIOLATION",
+  "errorCode": "CUST-BUS-001",
+  "message": "Business rule violation.",
+  "correlationId": "b7d1e4f0-3a9c-4d28-a6e2-9c5f1b8d7e03",
+  "timestamp": "2026-12-02T10:24:58.136Z",
+  "details": [
+    {
+      "fieldName": "email",
+      "reason": "Another contact already uses this email address.",
+      "context": "Request body"
+    }
+  ]
+}

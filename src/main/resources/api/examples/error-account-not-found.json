@@ -1,0 +1,7 @@
+{
+  "errorCategory": "RESOURCE_NOT_FOUND",
+  "errorCode": "CUST-RES-001",
+  "message": "Account 001Qy00000Zq1DkIAB not found.",
+  "correlationId": "9b1e4c7a-2f3d-4e58-8a6b-1c0d9e7f5a32",
+  "timestamp": "2026-12-02T10:14:09.318Z"
+}

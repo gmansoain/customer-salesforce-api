@@ -1,0 +1,34 @@
+Run Started
+Connected to localhost on port 57674
+Mule container is starting, it could take a few minutes
+Dependencies to ignore for Runtime version 4.12.2 and Java version 17: []
+Starting coverage server
+Coverage Server starting...
+Waiting for coverage client connection in port [50040]...
+Suites [health-test-suite.xml] will be skipped
+Suite will run with MMV 4.12.0
+Suite health-test-suite.xml will not be deployed: Suite was filtered from running
+Coverage client connection received from localhost - true
+accumulating covered locations
+Coverage client connection received from localhost - true
+accumulating covered locations
+Shutting down coverage server
+Calculating application coverage
+Done
+Run Started
+Connected to localhost on port 58029
+Mule container is starting, it could take a few minutes
+Dependencies to ignore for Runtime version 4.12.2 and Java version 17: []
+Starting coverage server
+Coverage Server starting...
+Waiting for coverage client connection in port [50189]...
+Suites [health-test-suite.xml] will be skipped
+Suite will run with MMV 4.12.0
+Suite health-test-suite.xml will not be deployed: Suite was filtered from running
+Coverage client connection received from localhost - true
+Coverage client connection received from localhost - true
+accumulating covered locations
+accumulating covered locations
+Shutting down coverage server
+Calculating application coverage
+Done

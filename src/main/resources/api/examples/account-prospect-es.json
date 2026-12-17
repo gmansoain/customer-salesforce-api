@@ -1,0 +1,18 @@
+{
+  "accountId": "001Qy00000Mt3HaIAJ",
+  "name": "Distribuciones Levante S.L.",
+  "accountType": "PROSPECT",
+  "industry": "Retail",
+  "phone": "+34917034820",
+  "website": "https://www.distribuciones-levante.example",
+  "billingAddress": {
+    "street": "Calle de Alcalá 142",
+    "city": "Madrid",
+    "stateProvince": "Madrid",
+    "postalCode": "28009",
+    "countryCode": "ES"
+  },
+  "description": "Distribuidor de electrónica de consumo con tres almacenes en la Comunidad de Madrid. Pendiente de la primera oferta comercial.",
+  "createdAt": "2026-11-26T14:03:17Z",
+  "lastModifiedAt": "2026-11-26T14:03:17Z"
+}

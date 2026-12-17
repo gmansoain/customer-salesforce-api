@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Configuration>
+
+	<Properties>
+		<Property name="apiName">@project.artifactId@</Property>
+		<Property name="apiVersion">@api.version@</Property>
+		<Property name="apiLayer">@api.layer@</Property>
+		<Property name="muleRuntime">@app.runtime@</Property>
+		<Property name="environment">${env:ENVIRONMENT:-local}</Property>
+	</Properties>
+
+	<Appenders>
+
+		<!-- Rolling file on disk: customer-salesforce-api.log + rotations -->
+		<RollingFile name="file"
+			fileName="${sys:mule.home}${sys:file.separator}logs${sys:file.separator}customer-salesforce-api.log"
+			filePattern="${sys:mule.home}${sys:file.separator}logs${sys:file.separator}customer-salesforce-api-%i.log">
+			<JsonLayout compact="true" eventEol="true"
+				propertiesAsList="false" includeTimeMillis="false" properties="true">
+				<KeyValuePair key="timestamp"
+					value="$${date:yyyy-MM-dd'T'HH:mm:ss.SSSXXX}" />
+				<KeyValuePair key="apiName" value="${apiName}" />
+				<KeyValuePair key="apiVersion" value="${apiVersion}" />
+				<KeyValuePair key="apiLayer" value="${apiLayer}" />
+				<KeyValuePair key="muleRuntime" value="${muleRuntime}" />
+				<KeyValuePair key="environment"
+					value="${env:ENVIRONMENT:-local}" />
+			</JsonLayout>
+			<SizeBasedTriggeringPolicy size="10 MB" />
+			<DefaultRolloverStrategy max="10" />
+		</RollingFile>
+
+		<!-- Stdout: visible in CloudHub console + local Studio runs -->
+		<Console name="Console" target="SYSTEM_OUT">
+			<JsonLayout compact="false" eventEol="true"
+				propertiesAsList="false" includeTimeMillis="false" properties="true">
+				<KeyValuePair key="timestamp"
+					value="$${date:yyyy-MM-dd'T'HH:mm:ss.SSSXXX}" />
+				<KeyValuePair key="apiName" value="${apiName}" />
+				<KeyValuePair key="apiVersion" value="${apiVersion}" />
+				<KeyValuePair key="apiLayer" value="${apiLayer}" />
+				<KeyValuePair key="muleRuntime" value="${muleRuntime}" />
+				<KeyValuePair key="environment"
+					value="${env:ENVIRONMENT:-local}" />
+			</JsonLayout>
+		</Console>
+
+	</Appenders>
+
+	<Loggers>
+		<!-- Noisy framework loggers kept at WARN to reduce volume -->
+		<AsyncLogger name="org.mule.service.http" level="WARN" />
+		<AsyncLogger name="org.mule.extension.http" level="WARN" />
+
+		<!-- Mule <logger> processor emits at INFO by default -->
+		<AsyncLogger
+			name="org.mule.runtime.core.internal.processor.LoggerMessageProcessor"
+			level="INFO" />
+
+		<AsyncRoot level="INFO">
+			<AppenderRef ref="file" />
+			<AppenderRef ref="Console" />
+		</AsyncRoot>
+	</Loggers>
+
+</Configuration>

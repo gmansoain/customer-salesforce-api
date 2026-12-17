@@ -1,0 +1,67 @@
+#%RAML 1.0 DataType
+uses:
+  ct: ../libraries/common-types.raml
+displayName: Account Patch
+description: |
+  Partial-update payload for an account, following JSON Merge Patch. Only the fields present in the request change, and at least one field is required.
+  Account Input and Account build on this type, so that Account Input can make the account name required.
+type: object
+additionalProperties: false
+minProperties: 1
+properties:
+  name:
+    displayName: Account Name
+    description: Legal or trading name of the company or organisation. Up to 255 characters.
+    type: string
+    minLength: 1
+    maxLength: 255
+    required: false
+    example: Northgate Electronics Ltd
+  accountType:
+    displayName: Account Type
+    description: Relationship the business has with the account, such as a prospect or a direct customer.
+    type: string
+    enum: [PROSPECT, CUSTOMER_DIRECT, CUSTOMER_CHANNEL, CHANNEL_PARTNER, INSTALLATION_PARTNER, TECHNOLOGY_PARTNER, OTHER]
+    required: false
+    example: CUSTOMER_DIRECT
+  industry:
+    displayName: Industry
+    description: Main line of business of the account, for example `Electronics` or `Retail`. Up to 80 characters.
+    type: string
+    maxLength: 80
+    required: false
+    example: Electronics
+  phone:
+    displayName: Phone Number
+    description: Main telephone number of the account, in E.164 format.
+    type: ct.PhoneE164
+    required: false
+    example: "+441614960123"
+  website:
+    displayName: Website
+    description: Public website of the account.
+    type: ct.WebUrl
+    required: false
+    example: https://www.northgate-electronics.example
+  billingAddress:
+    displayName: Billing Address
+    description: Address that invoices for the account are sent to.
+    type: ct.AddressInput
+    required: false
+  shippingAddress:
+    displayName: Shipping Address
+    description: Address that goods for the account are delivered to.
+    type: ct.AddressInput
+    required: false
+  description:
+    displayName: Description
+    description: Free-text notes about the account. Up to 4000 characters.
+    type: string
+    maxLength: 4000
+    required: false
+    example: Retailer of consumer electronics with six stores in the North West of England.
+examples:
+  account-input-update-it:
+    displayName: Change Phone and Description
+    description: Updates the phone number and the description of an Italian account.
+    value: !include ../examples/account-input-update-it.json

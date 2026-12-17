@@ -1,0 +1,19 @@
+#%RAML 1.0 DataType
+displayName: Case Input
+description: Fields a consumer supplies when opening a case, which is a customer issue or request tracked to resolution.
+type: CasePatch
+additionalProperties: false
+properties:
+  subject:
+    displayName: Subject
+    description: Short summary of the issue or request. Up to 255 characters.
+    type: string
+    minLength: 1
+    maxLength: 255
+    required: true
+    example: Replacement charger not delivered
+examples:
+  case-input-new-gb:
+    displayName: New UK Case
+    description: Request to open a high-priority case about an undelivered parcel in the UK.
+    value: !include ../examples/case-input-new-gb.json

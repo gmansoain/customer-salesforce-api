@@ -1,0 +1,7 @@
+{
+  "subject": "Cargo duplicado en el pedido",
+  "description": "El cliente indica que le han cobrado dos veces el pedido del 28 de noviembre. Adjunta el justificante bancario de ambos cargos.",
+  "priority": "MEDIUM",
+  "origin": "WEB",
+  "accountId": "001Qy00000Mt3HaIAJ"
+}

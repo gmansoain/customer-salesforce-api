@@ -1,0 +1,80 @@
+#%RAML 1.0 DataType
+uses:
+  ct: ../libraries/common-types.raml
+displayName: Contact Patch
+description: |
+  Partial-update payload for a contact, following JSON Merge Patch. Only the fields present in the request change, and at least one field is required.
+  Contact Input and Contact build on this type, so that Contact Input can make the last name required.
+type: object
+additionalProperties: false
+minProperties: 1
+properties:
+  firstName:
+    displayName: First Name
+    description: "Sensitive (PII): given name of the contact. Up to 40 characters."
+    type: string
+    maxLength: 40
+    required: false
+    example: Oliver
+  lastName:
+    displayName: Last Name
+    description: "Sensitive (PII): family name of the contact. Up to 80 characters."
+    type: string
+    minLength: 1
+    maxLength: 80
+    required: false
+    example: Whitfield
+  email:
+    displayName: Email Address
+    description: "Sensitive (PII): work email address of the contact."
+    type: ct.Email
+    required: false
+    example: oliver.whitfield@northgate-electronics.example
+  phone:
+    displayName: Phone Number
+    description: "Sensitive (PII): work telephone number of the contact, in E.164 format."
+    type: ct.PhoneE164
+    required: false
+    example: "+441614960187"
+  mobilePhone:
+    displayName: Mobile Phone Number
+    description: "Sensitive (PII): mobile telephone number of the contact, in E.164 format."
+    type: ct.PhoneE164
+    required: false
+    example: "+447700900315"
+  jobTitle:
+    displayName: Job Title
+    description: Position of the contact at the account. Up to 128 characters.
+    type: string
+    maxLength: 128
+    required: false
+    example: Procurement Manager
+  department:
+    displayName: Department
+    description: Department of the account that the contact works in. Up to 80 characters.
+    type: string
+    maxLength: 80
+    required: false
+    example: Purchasing
+  accountId:
+    displayName: Account Identifier
+    description: Identifier of the account the contact works for. Absent for a contact with no account.
+    type: ct.RecordId
+    required: false
+    example: 001Qy00000KpLx7IAF
+  mailingAddress:
+    displayName: Mailing Address
+    description: "Sensitive (PII): postal address that mail for the contact is sent to."
+    type: ct.AddressInput
+    required: false
+  hasOptedOutOfEmail:
+    displayName: Has Opted Out of Email
+    description: Whether the contact asked not to receive email. The CRM applies `false` when the field is omitted on creation.
+    type: boolean
+    required: false
+    example: false
+examples:
+  contact-input-update-it:
+    displayName: Change Job Title and Mobile
+    description: Updates the job title and adds a mobile number for an Italian contact.
+    value: !include ../examples/contact-input-update-it.json

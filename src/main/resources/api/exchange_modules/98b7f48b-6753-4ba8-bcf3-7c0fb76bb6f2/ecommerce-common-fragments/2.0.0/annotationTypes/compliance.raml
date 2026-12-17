@@ -1,0 +1,21 @@
+#%RAML 1.0 AnnotationTypeDeclaration
+displayName: Compliance
+description: |
+  Regulatory or legal requirements the API or operation must satisfy. Pick the
+  regimes that apply from the list; use `notes` for how they bite, for example
+  "Card data must be tokenised and all tokens encrypted in transit".
+
+  - `PCI-DSS` — payment card data.
+  - `GDPR` — personal data of people in the EU.
+  - `CCPA` — personal data of California consumers.
+  - `PSD2` — EU payment services, including strong customer authentication.
+type: object
+properties:
+  regulations:
+    type: array
+    minItems: 1
+    uniqueItems: true
+    items:
+      type: string
+      enum: [PCI-DSS, GDPR, CCPA, PSD2]
+  notes?: string

@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce"
+	xmlns:tracing="http://www.mulesoft.org/schema/mule/tracing"
+	xmlns:ee="http://www.mulesoft.org/schema/mule/ee/core"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd
+http://www.mulesoft.org/schema/mule/ee/core http://www.mulesoft.org/schema/mule/ee/core/current/mule-ee.xsd
+http://www.mulesoft.org/schema/mule/tracing http://www.mulesoft.org/schema/mule/tracing/current/mule-tracing.xsd">
+
+	<!-- GET /alive — liveness: reports the process is up, checks no downstream. -->
+	<flow name="checkLiveness" doc:name="Check Liveness" doc:description="Returns status OK while the API process is running; checks no downstream system.">
+		<tracing:set-logging-variable doc:name="flowName" variableName="flowName" value="#[flow.name]" />
+		<set-payload value='#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;    "status": "OK",&#10;    "apiName": p("api.name") default "",&#10;    "apiVersion": p("api.version") default "",&#10;    "build": p("api.build") default "",&#10;    "runtime": p("api.runtime") default "",&#10;    "timeStamp": now()&#10;}]' doc:name="Status OK" />
+		<set-variable value="200" doc:name="httpStatus = 200" variableName="httpStatus" />
+	</flow>
+
+	<!-- GET /ready — readiness: probes the CRM; 503 when the aggregate is OFFLINE. -->
+	<flow name="checkReadiness" doc:name="Check Readiness" doc:description="Probes Salesforce and reports OK, DEGRADED or OFFLINE; returns HTTP 503 when OFFLINE.">
+		<tracing:set-logging-variable doc:name="flowName" variableName="flowName" value="#[flow.name]" />
+		<flow-ref doc:name="checkDependencies" name="checkDependencies" />
+		<ee:transform doc:name="Map readiness response">
+			<ee:message>
+				<ee:set-payload><![CDATA[%dw 2.0
+fun getDependencyStatus(deps) = if (sizeOf(deps.status find "UP") == sizeOf(deps))
+    "OK"
+else if (sizeOf(deps.status find "DOWN") == sizeOf(deps))
+    "OFFLINE"
+else
+    "DEGRADED"
+
+output application/json
+---
+{
+    "status": getDependencyStatus(vars.dependencyList),
+    "apiName": p("api.name") default "",
+    "apiVersion": p("api.version") default "",
+    "build": p("api.build") default "",
+    "runtime": mule.version,
+    "timeStamp": now(),
+    "dependencies": vars.dependencyList map (
+        {
+            "name": $.name,
+            "status": $.status
+        }
+    )
+}]]></ee:set-payload>
+			</ee:message>
+		</ee:transform>
+		<set-variable value="#[if (payload.status == 'OFFLINE') 503 else 200]" doc:name="httpStatus from readiness" variableName="httpStatus" />
+	</flow>
+
+	<sub-flow name="checkDependencies" doc:name="Check Dependencies">
+		<flow-ref doc:name="checkDependencies-salesforce" name="checkDependencies-salesforce" />
+		<set-variable value="#[%dw 2.0&#10;output application/json&#10;---&#10;[&#10;	vars.dependencySalesforce&#10;]]" doc:name="dependencyList" variableName="dependencyList" />
+	</sub-flow>
+
+	<!-- Leaf dependency probe: a minimal SOQL query against the CRM. Wrapped in
+	     try/on-error-continue so any connector error marks the CRM DOWN rather
+	     than propagating. -->
+	<sub-flow name="checkDependencies-salesforce" doc:name="Probe Salesforce">
+		<try doc:name="Try">
+			<salesforce:query config-ref="Salesforce_Config" doc:name="Probe CRM">
+				<salesforce:salesforce-query><![CDATA[SELECT Id FROM Organization LIMIT 1]]></salesforce:salesforce-query>
+			</salesforce:query>
+			<set-variable value='#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;	name: "Salesforce",&#10;	status: "UP"&#10;}]' doc:name="dependencySalesforce = UP" variableName="dependencySalesforce" />
+			<error-handler>
+				<on-error-continue enableNotifications="true" logException="true" doc:name="On Error Continue" type="ANY">
+					<set-variable value='#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;	name: "Salesforce",&#10;	status: "DOWN"&#10;}]' doc:name="dependencySalesforce = DOWN" variableName="dependencySalesforce" />
+				</on-error-continue>
+			</error-handler>
+		</try>
+	</sub-flow>
+
+</mule>

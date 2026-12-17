@@ -1,0 +1,16 @@
+{
+  "errorCategory": "VALIDATION_ERROR",
+  "errorCode": "CUST-VAL-001",
+  "message": "Request body is invalid.",
+  "correlationId": "d4a7c1e9-2b58-4e30-9f6d-7a1c3e5b8f02",
+  "timestamp": "2026-12-02T10:31:15.204Z",
+  "details": [
+    {
+      "fieldName": "status",
+      "reason": "Value is not in the allowed enum.",
+      "expectedValue": "NEW | WORKING | ESCALATED | CLOSED",
+      "actualValue": "PAUSED",
+      "context": "Request body"
+    }
+  ]
+}

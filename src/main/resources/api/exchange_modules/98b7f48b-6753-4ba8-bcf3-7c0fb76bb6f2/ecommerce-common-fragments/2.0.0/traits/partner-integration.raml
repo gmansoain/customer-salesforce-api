@@ -1,0 +1,13 @@
+#%RAML 1.0 Trait
+displayName: Partner Integration
+description: |
+  Marks an operation as offered to partner applications under contract, for
+  example marketplaces, logistics or payment providers. Access is granted per
+  contract and limited to the data that contract allows.
+
+  Sets `audience` and `compliance` only. `slaTier` and `owner` are per-API
+  facts declared once at the API root, so this trait does not repeat them.
+(audience): partner
+(compliance):
+  regulations: [GDPR, PCI-DSS]
+  notes: Partner access is contractual and limited to the data the contract grants. All tokens must be encrypted in transit.

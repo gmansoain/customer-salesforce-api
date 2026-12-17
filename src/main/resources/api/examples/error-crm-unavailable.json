@@ -1,0 +1,7 @@
+{
+  "errorCategory": "DEPENDENCY_FAILURE",
+  "errorCode": "CUST-DEP-001",
+  "message": "Customer records are temporarily unavailable.",
+  "correlationId": "1f8e3c6b-5d2a-4b9f-8e40-7a3d9c2f6b18",
+  "timestamp": "2026-12-02T10:27:44.960Z"
+}

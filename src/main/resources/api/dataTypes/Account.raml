@@ -1,0 +1,41 @@
+#%RAML 1.0 DataType
+uses:
+  ct: ../libraries/common-types.raml
+displayName: Account
+description: Account as returned by the API. Extends Account Input with the identifier and audit instants that the CRM assigns.
+type: AccountInput
+additionalProperties: true
+properties:
+  accountId:
+    displayName: Account Identifier
+    description: Identifier the CRM assigns to the account when it is created.
+    type: ct.RecordId
+    required: true
+    example: 001Qy00000KpLx7IAF
+  createdAt:
+    displayName: Created At
+    description: Instant the account was created, in ISO 8601 UTC.
+    type: datetime
+    required: true
+    example: "2026-11-24T09:12:41Z"
+  lastModifiedAt:
+    displayName: Last Modified At
+    description: Instant the account was last changed, in ISO 8601 UTC.
+    type: datetime
+    required: true
+    example: "2026-11-24T09:12:41Z"
+  billingAddress:
+    displayName: Billing Address
+    description: Address that invoices for the account are sent to.
+    type: ct.Address
+    required: false
+  shippingAddress:
+    displayName: Shipping Address
+    description: Address that goods for the account are delivered to.
+    type: ct.Address
+    required: false
+examples:
+  account-created-gb:
+    displayName: UK Customer Created
+    description: The stored account returned after the UK customer is created.
+    value: !include ../examples/account-created-gb.json

@@ -1,0 +1,65 @@
+#%RAML 1.0 SecurityScheme
+uses:
+  errors: /exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-errors/1.1.0/ecommerce-common-errors.raml
+
+displayName: OAuth 2.0 Client Credentials
+description: |
+  Consumers obtain an access token from the identity provider's token endpoint
+  with the `client_credentials` grant, then send it on every request as
+  `Authorization: Bearer <access_token>`. Operations declare the scopes they
+  need, for example `securedBy: [security.oauth2: { scopes: [customers:read] }]`.
+
+  This is the org-standard scheme for Experience APIs. Process and System APIs
+  do not declare it; they use `mulesoftClientId`.
+
+  PLACEHOLDER: `accessTokenUri` is not a real endpoint. Replace it with the
+  identity provider's token URL before any API applies this scheme.
+type: OAuth 2.0
+settings:
+  accessTokenUri: https://identity.example.com/oauth2/token
+  authorizationGrants: [client_credentials]
+describedBy:
+  headers:
+    Authorization:
+      displayName: Authorization
+      description: Bearer access token issued by the identity provider.
+      type: string
+      pattern: '^Bearer .+$'
+      example: Bearer eyJhbGciOiJSUzI1NiJ9.eyJzY29wZSI6ImN1c3RvbWVyczpyZWFkIn0.c2lnbmF0dXJl
+  responses:
+    401:
+      description: |
+        Access token missing, malformed, expired or otherwise invalid.
+        `WWW-Authenticate` carries the RFC 6750 challenge.
+      headers:
+        WWW-Authenticate:
+          description: Bearer challenge with the RFC 6750 error code.
+          type: string
+          example: Bearer error="invalid_token"
+      body:
+        application/json:
+          type: errors.ErrorResponse
+          example:
+            errorCategory: AUTHENTICATION_ERROR
+            errorCode: DOMAIN-AUTH-001
+            message: Authentication required.
+            correlationId: d0e1f2a3-b4c5-4678-3456-901234567890
+            timestamp: "2026-12-01T09:00:00Z"
+    403:
+      description: |
+        Token is valid but lacks a scope required by the operation.
+        `WWW-Authenticate` carries `insufficient_scope`.
+      headers:
+        WWW-Authenticate:
+          description: Bearer challenge with the RFC 6750 error code.
+          type: string
+          example: Bearer error="insufficient_scope"
+      body:
+        application/json:
+          type: errors.ErrorResponse
+          example:
+            errorCategory: AUTHORIZATION_ERROR
+            errorCode: DOMAIN-AUTHZ-001
+            message: Operation not permitted.
+            correlationId: e1f2a3b4-c5d6-4789-4567-012345678901
+            timestamp: "2026-12-01T09:00:00Z"

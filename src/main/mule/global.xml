@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<mule xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce"
+	xmlns:api-gateway="http://www.mulesoft.org/schema/mule/api-gateway"
+	xmlns:secure-properties="http://www.mulesoft.org/schema/mule/secure-properties"
+	xmlns:http="http://www.mulesoft.org/schema/mule/http"
+	xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd
+http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd
+http://www.mulesoft.org/schema/mule/api-gateway http://www.mulesoft.org/schema/mule/api-gateway/current/mule-api-gateway.xsd
+http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/schema/mule/secure-properties/current/mule-secure-properties.xsd">
+
+	<!-- Shared error-handling plugin: envelope builder, global handler, error
+	     type registry, request logging context. Imported before <configuration>. -->
+	<import file="build-error-response.xml" />
+	<import file="global-error-handler.xml" />
+	<import file="error-type-registry.xml" />
+	<import file="set-logging-context.xml" />
+
+	<configuration doc:name="App Defaults"
+		doc:id="a1b2c3d4-0001-0001-0001-000000000001"
+		defaultErrorHandler-ref="globalErrorHandler" />
+
+	<configuration-properties
+		doc:name="Configuration properties"
+		doc:id="a1b2c3d4-0001-0001-0001-000000000002"
+		file="properties/properties-prod.yaml" />
+
+	<!-- Decrypts the ![encrypted] Salesforce credentials in the per-env YAML.
+	     algorithm/mode must match how the values were encrypted (Blowfish/CBC).
+	     secure.key is supplied at runtime (-Dsecure.key locally / the SECURE_KEY
+	     deploy secret), never committed. -->
+	<secure-properties:config name="Secure_Properties_Config"
+		doc:name="Secure Properties Config"
+		doc:id="a1b2c3d4-0001-0001-0001-000000000005"
+		file="properties/properties-prod.yaml"
+		key="${secure.key}">
+		<secure-properties:encrypt algorithm="Blowfish" mode="CBC" />
+	</secure-properties:config>
+
+	<!-- Inbound listener shared by api-main, api-console and the health flows.
+	     TLS terminates at the API gateway edge, so the app listens on http:. -->
+	<http:listener-config name="HTTP_Listener_config"
+		doc:name="HTTP Listener config"
+		doc:id="a1b2c3d4-0001-0001-0001-000000000003">
+		<http:listener-connection host="localhost" port="8081" />
+	</http:listener-config>
+
+	<!-- Salesforce CRM = system of record for the customer domain.
+	     App-to-SoR credential is OAuth JWT (server-to-server): the connected
+	     app's consumer key + a private key in a JKS keystore, signing a JWT
+	     bearer assertion. The credential-bearing values (consumerKey,
+	     storePassword, principal) are stored ENCRYPTED (![...]) in
+	     properties-*.yaml and decrypted at runtime by the secure-properties
+	     module using ${secure.key} (supplied at deploy as the SECURE_KEY
+	     secret). This app-to-SoR credential is independent of the API's own
+	     gateway security (Client ID Enforcement, an API Manager policy bound
+	     via autodiscovery below). -->
+	<salesforce:sfdc-config name="Salesforce_Config"
+		doc:name="Salesforce Config"
+		doc:id="a1b2c3d4-0001-0001-0001-000000000004">
+		<salesforce:jwt-connection
+			consumerKey="${secure::salesforce.consumerKey}"
+			keyStore="${salesforce.keystore.path}"
+			storePassword="${secure::salesforce.keystore.password}"
+			principal="${secure::salesforce.principal}" tokenEndpoint="${salesforce.tokenEndpoint}" certificateAlias="${salesforce.keystore.alias}"/>
+	</salesforce:sfdc-config>
+
+	<!-- Binds this app to its API Manager instance for the gateway policy
+	     (Client ID Enforcement). The app forwards client_id/client_secret and
+	     the correlation header downstream; it does not implement the policy. -->
+	<api-gateway:autodiscovery apiId="${api.id}" ignoreBasePath="true" doc:name="API Autodiscovery" doc:id="f1fa6338-3d2b-46c2-83f8-bc8f44a0f30b" flowRef="api-main" />
+
+</mule>

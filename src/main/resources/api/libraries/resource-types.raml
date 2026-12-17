@@ -1,0 +1,163 @@
+#%RAML 1.0 Library
+usage: |
+  Resource types shared by every record collection in this API.
+  Temporary: proposed for addition to `ecommerce-common-fragments` (see PUBLISH_SUMMARY.md, Proposed fragment additions).
+uses:
+  common: ../exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-fragments/2.0.0/ecommerce-common-fragments.raml
+  errors: ../exchange_modules/98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2/ecommerce-common-errors/1.1.0/ecommerce-common-errors.raml
+resourceTypes:
+  collection:
+    displayName: Record Collection
+    description: Lists the records of a collection page by page and creates a new record in it.
+    get:
+      displayName: List <<pluralTitle>>
+      description: |
+        Returns a page of <<plural>>. Use `offset` and `limit` to move through the pages.
+        The total number of matching <<plural>> is in the `X-Total-Count` response header, and the array is empty when none match.
+      is: [errors.hasErrors, common.correlatable, common.internalOperation, common.paginated, errors.rateLimited: { successStatus: 200 }]
+      responses:
+        200:
+          description: A page of <<plural>>. The array is empty when none match.
+          body:
+            application/json:
+              type: <<itemType>>[]
+        429:
+          body:
+            application/json:
+              examples:
+                error-rate-limit-exceeded:
+                  displayName: Rate Limit Exceeded
+                  description: The consumer sent more requests than its contract allows in the current window.
+                  value: !include ../examples/error-rate-limit-exceeded.json
+        503:
+          body:
+            application/json:
+              examples:
+                error-crm-unavailable:
+                  displayName: Customer Records Unavailable
+                  description: The CRM does not respond, so the request cannot be served.
+                  value: !include ../examples/error-crm-unavailable.json
+    post:
+      displayName: Create <<singularTitle>>
+      description: |
+        Creates a <<singular>> from the supplied fields and returns the stored <<singular>>.
+        The `Location` response header holds the path of the new <<singular>>.
+      is: [errors.hasErrors, common.correlatable, common.internalOperation, errors.rateLimited: { successStatus: 201 }]
+      body:
+        application/json:
+          type: <<inputType>>
+      responses:
+        201:
+          description: The <<singular>> is created.
+          headers:
+            Location:
+              displayName: Location
+              description: Path of the created <<singular>>, relative to the API base URI.
+              type: string
+              example: /<<plural>>/<<exampleId>>
+          body:
+            application/json:
+              type: <<itemType>>
+        429:
+          body:
+            application/json:
+              examples:
+                error-rate-limit-exceeded:
+                  displayName: Rate Limit Exceeded
+                  description: The consumer sent more requests than its contract allows in the current window.
+                  value: !include ../examples/error-rate-limit-exceeded.json
+        503:
+          body:
+            application/json:
+              examples:
+                error-crm-unavailable:
+                  displayName: Customer Records Unavailable
+                  description: The CRM does not respond, so the request cannot be served.
+                  value: !include ../examples/error-crm-unavailable.json
+  collection-item:
+    displayName: Single Record
+    description: Reads, updates and deletes one record of a collection.
+    get:
+      displayName: Get <<singularTitle>> Details
+      description: |
+        Returns the <<singular>> with the given identifier.
+        Responds with `404` when no such <<singular>> exists.
+      is: [errors.hasErrors, common.correlatable, common.internalOperation, errors.rateLimited: { successStatus: 200 }]
+      responses:
+        200:
+          description: The <<singular>> is found.
+          body:
+            application/json:
+              type: <<itemType>>
+        429:
+          body:
+            application/json:
+              examples:
+                error-rate-limit-exceeded:
+                  displayName: Rate Limit Exceeded
+                  description: The consumer sent more requests than its contract allows in the current window.
+                  value: !include ../examples/error-rate-limit-exceeded.json
+        503:
+          body:
+            application/json:
+              examples:
+                error-crm-unavailable:
+                  displayName: Customer Records Unavailable
+                  description: The CRM does not respond, so the request cannot be served.
+                  value: !include ../examples/error-crm-unavailable.json
+    patch:
+      displayName: Update <<singularTitle>>
+      description: |
+        Changes only the fields present in the request body, following JSON Merge Patch (RFC 7396). Absent fields keep their current value.
+        Returns the <<singular>> as stored after the change.
+      is: [errors.hasErrors, common.correlatable, common.internalOperation, errors.rateLimited: { successStatus: 200 }]
+      body:
+        application/merge-patch+json:
+          type: <<patchType>>
+      responses:
+        200:
+          description: The <<singular>> is updated.
+          body:
+            application/json:
+              type: <<itemType>>
+        429:
+          body:
+            application/json:
+              examples:
+                error-rate-limit-exceeded:
+                  displayName: Rate Limit Exceeded
+                  description: The consumer sent more requests than its contract allows in the current window.
+                  value: !include ../examples/error-rate-limit-exceeded.json
+        503:
+          body:
+            application/json:
+              examples:
+                error-crm-unavailable:
+                  displayName: Customer Records Unavailable
+                  description: The CRM does not respond, so the request cannot be served.
+                  value: !include ../examples/error-crm-unavailable.json
+    delete:
+      displayName: Delete <<singularTitle>>
+      description: |
+        Deletes the <<singular>> with the given identifier. Responds with `404` when no such <<singular>> exists, including on a repeated call.
+        The CRM keeps deleted records recoverable for a limited period.
+      is: [errors.hasErrors, common.correlatable, common.internalOperation, errors.rateLimited: { successStatus: 204 }]
+      responses:
+        204:
+          description: The <<singular>> is deleted.
+        429:
+          body:
+            application/json:
+              examples:
+                error-rate-limit-exceeded:
+                  displayName: Rate Limit Exceeded
+                  description: The consumer sent more requests than its contract allows in the current window.
+                  value: !include ../examples/error-rate-limit-exceeded.json
+        503:
+          body:
+            application/json:
+              examples:
+                error-crm-unavailable:
+                  displayName: Customer Records Unavailable
+                  description: The CRM does not respond, so the request cannot be served.
+                  value: !include ../examples/error-crm-unavailable.json

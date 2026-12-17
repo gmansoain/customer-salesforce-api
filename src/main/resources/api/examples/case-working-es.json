@@ -1,0 +1,13 @@
+{
+  "caseId": "500Qy00000Tv7KmIAL",
+  "caseNumber": "00001043",
+  "subject": "Cargo duplicado en el pedido",
+  "description": "El cliente indica que le han cobrado dos veces el pedido del 28 de noviembre. Adjunta el justificante bancario de ambos cargos.",
+  "status": "WORKING",
+  "priority": "MEDIUM",
+  "origin": "WEB",
+  "accountId": "001Qy00000Mt3HaIAJ",
+  "isClosed": false,
+  "createdAt": "2026-12-01T10:15:33Z",
+  "lastModifiedAt": "2026-12-01T13:02:47Z"
+}

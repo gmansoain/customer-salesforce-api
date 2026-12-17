@@ -1,0 +1,95 @@
+#%RAML 1.0 Library
+usage: |
+  Canonical scalar types and the shared postal address for this API.
+  Temporary: proposed for addition to an org-level types fragment (see PUBLISH_SUMMARY.md, Proposed fragment additions).
+types:
+  RecordId:
+    displayName: Record Identifier
+    description: Case-sensitive, 18-character alphanumeric identifier that the CRM assigns to a record.
+    type: string
+    minLength: 18
+    maxLength: 18
+    pattern: '^[a-zA-Z0-9]{18}$'
+    example: 001Qy00000KpLx7IAF
+  Email:
+    displayName: Email Address
+    description: Email address in simplified RFC 5322 form, up to 254 characters.
+    type: string
+    maxLength: 254
+    pattern: '^[^@\s]+@[^@\s]+\.[^@\s]+$'
+    example: oliver.whitfield@northgate-electronics.example
+  PhoneE164:
+    displayName: Phone Number
+    description: Telephone number in E.164 international format, with a leading plus sign, the country code and no spaces.
+    type: string
+    pattern: '^\+[1-9]\d{6,14}$'
+    example: "+441614960123"
+  CountryCode:
+    displayName: Country Code
+    description: ISO 3166-1 alpha-2 country code in upper case.
+    type: string
+    pattern: '^[A-Z]{2}$'
+    example: GB
+  WebUrl:
+    displayName: Web Address
+    description: Absolute `http` or `https` URL, up to 255 characters.
+    type: string
+    maxLength: 255
+    pattern: '^https?://[^\s/$.?#][^\s]*$'
+    example: https://www.northgate-electronics.example
+  AddressInput:
+    displayName: Postal Address Input
+    description: Postal address a consumer supplies for an account or a contact. Every part is optional because the CRM can hold partial addresses, but at least one part is required.
+    type: object
+    additionalProperties: false
+    minProperties: 1
+    properties:
+      street:
+        displayName: Street
+        description: Street name and number, with any building or unit details. Up to 255 characters.
+        type: string
+        maxLength: 255
+        required: false
+        example: 27 Oldham Street
+      city:
+        displayName: City
+        description: Town or city. Up to 40 characters.
+        type: string
+        maxLength: 40
+        required: false
+        example: Manchester
+      stateProvince:
+        displayName: State or Province
+        description: County, region or province, written as the CRM stores it. Up to 80 characters.
+        type: string
+        maxLength: 80
+        required: false
+        example: Greater Manchester
+      postalCode:
+        displayName: Postal Code
+        description: Postal or ZIP code in the format of the country. Up to 20 characters.
+        type: string
+        maxLength: 20
+        required: false
+        example: M4 1LE
+      countryCode:
+        displayName: Country
+        description: Country of the address as an ISO 3166-1 alpha-2 code.
+        type: CountryCode
+        required: false
+        example: GB
+    examples:
+      address-gb:
+        displayName: Manchester Address
+        description: A street address in Manchester, UK.
+        value: !include ../examples/address-gb.json
+  Address:
+    displayName: Postal Address
+    description: Postal address as returned by the API. It extends Postal Address Input, and consumers must ignore any field they do not know.
+    type: AddressInput
+    additionalProperties: true
+    examples:
+      address-gb:
+        displayName: Manchester Address
+        description: A street address in Manchester, UK.
+        value: !include ../examples/address-gb.json

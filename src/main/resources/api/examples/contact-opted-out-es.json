@@ -1,0 +1,20 @@
+{
+  "contactId": "003Qy00000Pq2NvIAL",
+  "firstName": "Lucía",
+  "lastName": "Fernández Ortega",
+  "email": "lucia.fernandez@distribuciones-levante.example",
+  "mobilePhone": "+34633017482",
+  "jobTitle": "Responsable de Compras",
+  "department": "Compras",
+  "accountId": "001Qy00000Mt3HaIAJ",
+  "mailingAddress": {
+    "street": "Calle de Alcalá 142",
+    "city": "Madrid",
+    "stateProvince": "Madrid",
+    "postalCode": "28009",
+    "countryCode": "ES"
+  },
+  "hasOptedOutOfEmail": true,
+  "createdAt": "2026-11-26T14:20:52Z",
+  "lastModifiedAt": "2026-11-26T14:20:52Z"
+}

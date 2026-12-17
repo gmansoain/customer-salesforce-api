@@ -1,0 +1,7 @@
+{
+  "errorCategory": "SECURITY_VIOLATION",
+  "errorCode": "CUST-SEC-001",
+  "message": "Rate limit exceeded.",
+  "correlationId": "8e2b5d90-4c7a-4f13-b6a8-1d9f3c7e5a04",
+  "timestamp": "2026-12-02T11:12:26.481Z"
+}

@@ -1,0 +1,64 @@
+#%RAML 1.0 DataType
+uses:
+  ct: ../libraries/common-types.raml
+displayName: Case Patch
+description: |
+  Partial-update payload for a case, following JSON Merge Patch. Only the fields present in the request change, and at least one field is required.
+  Case Input and Case build on this type, so that Case Input can make the subject required.
+type: object
+additionalProperties: false
+minProperties: 1
+properties:
+  subject:
+    displayName: Subject
+    description: Short summary of the issue or request. Up to 255 characters.
+    type: string
+    minLength: 1
+    maxLength: 255
+    required: false
+    example: Replacement charger not delivered
+  description:
+    displayName: Description
+    description: "Sensitive (PII): free-text details of the issue, which can mention personal data of the customer. Up to 4000 characters."
+    type: string
+    maxLength: 4000
+    required: false
+    example: The customer ordered a replacement charger on 24 November and has not received it.
+  status:
+    displayName: Case Status
+    description: Stage of the case. The CRM applies `NEW` when the field is omitted on creation.
+    type: string
+    enum: [NEW, WORKING, ESCALATED, CLOSED]
+    required: false
+    example: NEW
+  priority:
+    displayName: Priority
+    description: How urgently the case needs handling. The CRM applies `MEDIUM` when the field is omitted on creation.
+    type: string
+    enum: [HIGH, MEDIUM, LOW]
+    required: false
+    example: HIGH
+  origin:
+    displayName: Origin
+    description: Channel the customer used to raise the case.
+    type: string
+    enum: [PHONE, EMAIL, WEB]
+    required: false
+    example: EMAIL
+  accountId:
+    displayName: Account Identifier
+    description: Identifier of the account the case belongs to. Absent for a case with no account.
+    type: ct.RecordId
+    required: false
+    example: 001Qy00000KpLx7IAF
+  contactId:
+    displayName: Contact Identifier
+    description: Identifier of the contact who raised the case. Absent for a case with no contact.
+    type: ct.RecordId
+    required: false
+    example: 003Qy00000Lm9TcIAJ
+examples:
+  case-input-update-it:
+    displayName: Close Case
+    description: Closes an Italian case by changing its status.
+    value: !include ../examples/case-input-update-it.json

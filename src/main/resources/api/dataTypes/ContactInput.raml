@@ -1,0 +1,19 @@
+#%RAML 1.0 DataType
+displayName: Contact Input
+description: Fields a consumer supplies when creating a contact, which is a person at an account that the business deals with.
+type: ContactPatch
+additionalProperties: false
+properties:
+  lastName:
+    displayName: Last Name
+    description: "Sensitive (PII): family name of the contact. Up to 80 characters."
+    type: string
+    minLength: 1
+    maxLength: 80
+    required: true
+    example: Whitfield
+examples:
+  contact-input-new-gb:
+    displayName: New UK Contact
+    description: Request to create a procurement manager at the UK customer.
+    value: !include ../examples/contact-input-new-gb.json

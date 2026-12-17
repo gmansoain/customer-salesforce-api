@@ -1,0 +1,15 @@
+target/
+temp/
+.mule/
+.tooling/
+*.tooling*
+.classpath
+.project
+.settings/
+.DS_Store
+*.jks
+*.p12
+*-create-*.html
+
+# Local-dev property overrides — never tracked (may hold sandbox creds)
+src/main/resources/properties/properties-local.yaml

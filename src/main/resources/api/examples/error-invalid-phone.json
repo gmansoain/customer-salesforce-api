@@ -1,0 +1,15 @@
+{
+  "errorCategory": "VALIDATION_ERROR",
+  "errorCode": "CUST-VAL-001",
+  "message": "Request body is invalid.",
+  "correlationId": "6a3f9d2e-8c1b-4e7a-9d05-2f8b6e4c1a93",
+  "timestamp": "2026-12-02T10:21:03.547Z",
+  "details": [
+    {
+      "fieldName": "phone",
+      "reason": "Must be a telephone number in E.164 format, starting with a plus sign and the country code, for example +441614960123.",
+      "expectedValue": "E.164 format, for example +441614960123",
+      "context": "Request body"
+    }
+  ]
+}

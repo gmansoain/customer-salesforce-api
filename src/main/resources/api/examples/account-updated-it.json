@@ -1,0 +1,25 @@
+{
+  "accountId": "001Qy00000Rz8WqIAN",
+  "name": "Ferramenta Rossi S.r.l.",
+  "accountType": "CUSTOMER_CHANNEL",
+  "industry": "Machinery",
+  "phone": "+390289012399",
+  "website": "https://www.ferramenta-rossi.example",
+  "billingAddress": {
+    "street": "Via Torino 54",
+    "city": "Milano",
+    "stateProvince": "MI",
+    "postalCode": "20123",
+    "countryCode": "IT"
+  },
+  "shippingAddress": {
+    "street": "Via dell'Industria 18",
+    "city": "Rho",
+    "stateProvince": "MI",
+    "postalCode": "20017",
+    "countryCode": "IT"
+  },
+  "description": "Rivenditore di utensili e componenti elettronici per l'industria, con sede a Milano. Il magazzino di Rho è ora l'indirizzo di consegna principale.",
+  "createdAt": "2026-11-27T10:45:09Z",
+  "lastModifiedAt": "2026-12-01T16:20:44Z"
+}

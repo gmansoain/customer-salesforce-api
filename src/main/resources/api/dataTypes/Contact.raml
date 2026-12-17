@@ -1,0 +1,36 @@
+#%RAML 1.0 DataType
+uses:
+  ct: ../libraries/common-types.raml
+displayName: Contact
+description: Contact as returned by the API. Extends Contact Input with the identifier and audit instants that the CRM assigns.
+type: ContactInput
+additionalProperties: true
+properties:
+  contactId:
+    displayName: Contact Identifier
+    description: Identifier the CRM assigns to the contact when it is created.
+    type: ct.RecordId
+    required: true
+    example: 003Qy00000Lm9TcIAJ
+  createdAt:
+    displayName: Created At
+    description: Instant the contact was created, in ISO 8601 UTC.
+    type: datetime
+    required: true
+    example: "2026-11-24T09:31:05Z"
+  lastModifiedAt:
+    displayName: Last Modified At
+    description: Instant the contact was last changed, in ISO 8601 UTC.
+    type: datetime
+    required: true
+    example: "2026-11-24T09:31:05Z"
+  mailingAddress:
+    displayName: Mailing Address
+    description: "Sensitive (PII): postal address that mail for the contact is sent to."
+    type: ct.Address
+    required: false
+examples:
+  contact-created-gb:
+    displayName: UK Contact Created
+    description: The stored contact returned after the UK contact is created.
+    value: !include ../examples/contact-created-gb.json

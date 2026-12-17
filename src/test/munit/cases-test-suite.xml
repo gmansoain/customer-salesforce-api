@@ -1,0 +1,229 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core"
+	xmlns:munit="http://www.mulesoft.org/schema/mule/munit"
+	xmlns:munit-tools="http://www.mulesoft.org/schema/mule/munit-tools"
+	xmlns:salesforce="http://www.mulesoft.org/schema/mule/salesforce"
+	xmlns:doc="http://www.mulesoft.org/schema/mule/documentation"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd
+http://www.mulesoft.org/schema/mule/munit http://www.mulesoft.org/schema/mule/munit/current/mule-munit.xsd
+http://www.mulesoft.org/schema/mule/munit-tools http://www.mulesoft.org/schema/mule/munit-tools/current/mule-munit-tools.xsd
+http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mule/salesforce/current/mule-salesforce.xsd">
+
+	<munit:config name="cases-test-suite" >
+		<munit:parameterizations />
+	</munit:config>
+
+	<!--
+		Cases flow tests. The Salesforce connector operations (query, create,
+		update, delete) are mocked so the tests exercise this app's own logic:
+		the SOQL build, the SF->canonical transform, the success/not-found
+		branching and the HTTP status / header mapping. No live CRM is needed.
+	-->
+
+	<!-- A representative raw Salesforce Case record, as the connector returns it. -->
+	<munit:test name="getCaseById-maps-salesforce-record-to-canonical" description="GET /cases/{id}: a Salesforce Case record is mapped to the canonical Case shape with enums upper-cased and instants in ISO-UTC.">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:query">
+				<munit-tools:with-attributes>
+					<munit-tools:with-attribute attributeName="doc:name" whereValue="Query Case By Id" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[[{
+						Id: '500Qy00000Nw4RdIAJ',
+						CaseNumber: '00001042',
+						Subject: 'Replacement charger not delivered',
+						Description: 'Ordered on 24 Nov, not received.',
+						Status: 'Working',
+						Priority: 'High',
+						Origin: 'Email',
+						AccountId: '001Qy00000KpLx7IAF',
+						ContactId: '003Qy00000Lm9TcIAJ',
+						IsClosed: false,
+						CreatedDate: '2026-12-01T08:47:12.000Z' as DateTime,
+						ClosedDate: null,
+						LastModifiedDate: '2026-12-01T09:12:30.000Z' as DateTime
+					}]]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500Qy00000Nw4RdIAJ' } }]" />
+			</munit:set-event>
+			<flow-ref name="getCaseById" doc:name="getCaseById" />
+		</munit:execution>
+		<munit:validation>
+			<munit-tools:assert-that expression="#[vars.httpStatus]" is="#[MunitTools::equalTo(200)]" message="GET by id returns 200" />
+			<munit-tools:assert-that expression="#[payload.caseId]" is="#[MunitTools::equalTo('500Qy00000Nw4RdIAJ')]" message="caseId mapped" />
+			<munit-tools:assert-that expression="#[payload.caseNumber]" is="#[MunitTools::equalTo('00001042')]" message="caseNumber mapped" />
+			<munit-tools:assert-that expression="#[payload.status]" is="#[MunitTools::equalTo('WORKING')]" message="status upper-cased to canonical enum" />
+			<munit-tools:assert-that expression="#[payload.priority]" is="#[MunitTools::equalTo('HIGH')]" message="priority upper-cased" />
+			<munit-tools:assert-that expression="#[payload.origin]" is="#[MunitTools::equalTo('EMAIL')]" message="origin upper-cased" />
+			<munit-tools:assert-that expression="#[payload.isClosed]" is="#[MunitTools::equalTo(false)]" message="isClosed boolean" />
+			<munit-tools:assert-that expression="#[payload.createdAt]" is="#[MunitTools::equalTo('2026-12-01T08:47:12Z')]" message="createdAt normalised to ISO-UTC Z" />
+			<munit-tools:assert-that expression="#[payload.closedAt default 'ABSENT']" is="#[MunitTools::equalTo('ABSENT')]" message="closedAt absent on open case" />
+		</munit:validation>
+	</munit:test>
+
+	<munit:test name="getCaseById-not-found-raises-404" description="GET /cases/{id}: an empty Salesforce result raises APP:NOT_FOUND, which the shared handler renders as CUST-RES-003 / 404." expectedErrorType="APP:NOT_FOUND">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:query">
+				<munit-tools:with-attributes>
+					<munit-tools:with-attribute attributeName="doc:name" whereValue="Query Case By Id" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[[]]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500Qy00000XXXXXXXX' } }]" />
+			</munit:set-event>
+			<flow-ref name="getCaseById" doc:name="getCaseById" />
+		</munit:execution>
+	</munit:test>
+
+	<munit:test name="listCases-maps-and-sets-paging-headers" description="GET /cases: records are mapped to canonical and X-Total-Count / X-Offset / X-Limit are emitted.">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:query">
+				<munit-tools:with-attributes>
+					<munit-tools:with-attribute attributeName="doc:name" whereValue="Query Cases" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[[
+						{ Id: '500Qy00000Nw4RdIAJ', CaseNumber: '00001042', Subject: 'A', Status: 'New', Priority: 'Medium', Origin: 'Web', IsClosed: false, CreatedDate: '2026-12-01T08:47:12.000Z' as DateTime, LastModifiedDate: '2026-12-01T08:47:12.000Z' as DateTime },
+						{ Id: '500Qy00000Nw4ReIAJ', CaseNumber: '00001043', Subject: 'B', Status: 'Closed', Priority: 'Low', Origin: 'Phone', IsClosed: true, CreatedDate: '2026-12-02T08:47:12.000Z' as DateTime, ClosedDate: '2026-12-03T10:00:00.000Z' as DateTime, LastModifiedDate: '2026-12-03T10:00:00.000Z' as DateTime }
+					]]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:attributes value="#[output application/java --- { queryParams: {} }]" />
+			</munit:set-event>
+			<flow-ref name="listCases" doc:name="listCases" />
+		</munit:execution>
+		<munit:validation>
+			<munit-tools:assert-that expression="#[vars.httpStatus]" is="#[MunitTools::equalTo(200)]" message="list returns 200" />
+			<munit-tools:assert-that expression="#[sizeOf(payload)]" is="#[MunitTools::equalTo(2)]" message="two cases mapped" />
+			<munit-tools:assert-that expression="#[payload[1].status]" is="#[MunitTools::equalTo('CLOSED')]" message="second case status canonicalised" />
+			<munit-tools:assert-that expression="#[payload[1].closedAt]" is="#[MunitTools::equalTo('2026-12-03T10:00:00Z')]" message="closedAt present when closed" />
+			<munit-tools:assert-that expression="#[vars.outboundHeaders.'x-total-count']" is="#[MunitTools::equalTo(2)]" message="X-Total-Count set" />
+			<munit-tools:assert-that expression="#[vars.outboundHeaders.'x-limit']" is="#[MunitTools::equalTo(50)]" message="default limit echoed" />
+		</munit:validation>
+	</munit:test>
+
+	<munit:test name="createCase-returns-201-and-location" description="POST /cases: a successful create reads the record back, maps it, returns 201 and a Location header.">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:create">
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[{ items: [ { successful: true, id: '500Qy00000Nw4RdIAJ' } ] }]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+			<munit-tools:mock-when processor="salesforce:query">
+				<munit-tools:with-attributes>
+					<munit-tools:with-attribute attributeName="doc:name" whereValue="Read back created Case" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[[{ Id: '500Qy00000Nw4RdIAJ', CaseNumber: '00001042', Subject: 'Replacement charger not delivered', Status: 'New', Priority: 'High', Origin: 'Email', IsClosed: false, CreatedDate: '2026-12-01T08:47:12.000Z' as DateTime, LastModifiedDate: '2026-12-01T08:47:12.000Z' as DateTime }]]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:payload value="#[output application/json --- { subject: 'Replacement charger not delivered', priority: 'HIGH', origin: 'EMAIL' }]" mediaType="application/json" />
+			</munit:set-event>
+			<flow-ref name="createCase" doc:name="createCase" />
+		</munit:execution>
+		<munit:validation>
+			<munit-tools:assert-that expression="#[vars.httpStatus]" is="#[MunitTools::equalTo(201)]" message="create returns 201" />
+			<munit-tools:assert-that expression="#[payload.caseId]" is="#[MunitTools::equalTo('500Qy00000Nw4RdIAJ')]" message="created case id returned" />
+			<munit-tools:assert-that expression="#[vars.outboundHeaders.location]" is="#[MunitTools::equalTo('/cases/500Qy00000Nw4RdIAJ')]" message="Location header set" />
+		</munit:validation>
+	</munit:test>
+
+	<munit:test name="updateCase-maps-patch-and-returns-200" description="PATCH /cases/{id}: a successful update reads the record back, maps it and returns 200.">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:update">
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[{ items: [ { successful: true, id: '500Qy00000Nw4RdIAJ' } ] }]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+			<munit-tools:mock-when processor="salesforce:query">
+				<munit-tools:with-attributes>
+					<munit-tools:with-attribute attributeName="doc:name" whereValue="Read back updated Case" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[[{ Id: '500Qy00000Nw4RdIAJ', CaseNumber: '00001042', Subject: 'Updated subject', Status: 'Closed', Priority: 'Medium', Origin: 'Web', IsClosed: true, CreatedDate: '2026-12-01T08:47:12.000Z' as DateTime, ClosedDate: '2026-12-04T12:00:00.000Z' as DateTime, LastModifiedDate: '2026-12-04T12:00:00.000Z' as DateTime }]]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:payload value="#[output application/json --- { status: 'CLOSED' }]" mediaType="application/json" />
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500Qy00000Nw4RdIAJ' } }]" />
+			</munit:set-event>
+			<flow-ref name="updateCase" doc:name="updateCase" />
+		</munit:execution>
+		<munit:validation>
+			<munit-tools:assert-that expression="#[vars.httpStatus]" is="#[MunitTools::equalTo(200)]" message="update returns 200" />
+			<munit-tools:assert-that expression="#[payload.status]" is="#[MunitTools::equalTo('CLOSED')]" message="updated status canonicalised" />
+			<munit-tools:assert-that expression="#[payload.isClosed]" is="#[MunitTools::equalTo(true)]" message="isClosed reflects closed case" />
+		</munit:validation>
+	</munit:test>
+
+	<munit:test name="updateCase-not-found-raises-404" description="PATCH /cases/{id}: an unsuccessful update raises APP:NOT_FOUND (CUST-RES-003 / 404)." expectedErrorType="APP:NOT_FOUND">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:update">
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[{ items: [ { successful: false, message: 'entity is deleted' } ] }]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:payload value="#[output application/json --- { status: 'CLOSED' }]" mediaType="application/json" />
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500Qy00000XXXXXXXX' } }]" />
+			</munit:set-event>
+			<flow-ref name="updateCase" doc:name="updateCase" />
+		</munit:execution>
+	</munit:test>
+
+	<munit:test name="deleteCase-returns-204" description="DELETE /cases/{id}: a successful delete returns 204 with an empty body.">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:delete">
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[{ items: [ { successful: true, id: '500Qy00000Nw4RdIAJ' } ] }]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500Qy00000Nw4RdIAJ' } }]" />
+			</munit:set-event>
+			<flow-ref name="deleteCase" doc:name="deleteCase" />
+		</munit:execution>
+		<munit:validation>
+			<munit-tools:assert-that expression="#[vars.httpStatus]" is="#[MunitTools::equalTo(204)]" message="delete returns 204" />
+		</munit:validation>
+	</munit:test>
+
+	<munit:test name="deleteCase-not-found-raises-404" description="DELETE /cases/{id}: an unsuccessful delete raises APP:NOT_FOUND (CUST-RES-003 / 404)." expectedErrorType="APP:NOT_FOUND">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:delete">
+				<munit-tools:then-return>
+					<munit-tools:payload value="#[{ items: [ { successful: false, message: 'entity is deleted' } ] }]" mediaType="application/java" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500Qy00000XXXXXXXX' } }]" />
+			</munit:set-event>
+			<flow-ref name="deleteCase" doc:name="deleteCase" />
+		</munit:execution>
+	</munit:test>
+
+</mule>

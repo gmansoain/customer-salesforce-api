@@ -1,0 +1,50 @@
+{
+  "main": "api.raml",
+  "name": "Customer Salesforce API",
+  "description": "Provides create, read, update and delete access to customer accounts, contacts and support cases held in the CRM system of record, for the Customers, Orders and Payments process APIs.",
+  "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+  "assetId": "customer-salesforce-api",
+  "version": "1.1.0",
+  "classifier": "raml",
+  "tags": [
+    "system-api",
+    "sync",
+    "internal",
+    "stable",
+    "sla-silver",
+    "data-restricted",
+    "auth-mulesoft-client-id",
+    "stage-service",
+    "gdpr"
+  ],
+  "categories": {
+    "Business Domain": ["customer"]
+  },
+  "descriptorVersion": "1.0.0",
+  "organizationId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+  "apiVersion": "v1",
+  "originalFormatVersion": "1.0",
+  "dependencies": [
+    {
+      "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+      "assetId": "ecommerce-common-errors",
+      "version": "1.1.0",
+      "classifier": "raml",
+      "packaging": "zip"
+    },
+    {
+      "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+      "assetId": "ecommerce-common-fragments",
+      "version": "2.0.0",
+      "classifier": "raml",
+      "packaging": "zip"
+    },
+    {
+      "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+      "assetId": "ecommerce-common-security",
+      "version": "1.0.1",
+      "classifier": "raml",
+      "packaging": "zip"
+    }
+  ]
+}

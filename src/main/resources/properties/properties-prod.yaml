@@ -1,0 +1,24 @@
+api:
+  name: "${project.artifactId}"
+  build: "${project.version}"
+  version: "v1"
+  runtime: "${app.runtime}"
+  # Autodiscovery / API Manager instance id. Supplied per-environment at
+  # deploy (GitHub env var API_ID / -Dapi.id); placeholder here.
+  id: "123456"
+
+salesforce:
+  # ─── App-to-Salesforce OAuth JWT (connected app, server-to-server) ───
+  # consumerKey / principal / keystore.password are SECRETS, stored ENCRYPTED
+  # as ![...] (Blowfish/CBC) and decrypted at runtime by the secure-properties
+  # module using ${secure.key} (the SECURE_KEY deploy secret). Never commit
+  # the plaintext.
+  consumerKey: "![SjZeL1M44iqo9gG+S8btiCvhV7JhzcKBdKwppZyAgEpNMO2k86z6SHxStYT6F1GjlspLiYglP319MYZmBNOHMjEi53E53QTtAO5yu08KDvY=]"
+  principal: "![ZtNUzu8upDxEiDPtXMj/DODJiQbGzksHCvIemxFUVrIEeI360Z3KqtDJ2niXm5sv]"
+  tokenEndpoint: "https://login.salesforce.com/services/oauth2/token"
+  keystore:
+    # Path to the JKS holding the connected app's private key. The keystore
+    # file is provisioned on the runtime, not committed to the repo.
+    path: "salesforce-jwt.jks"
+    alias: "salesforce-jwt"
+    password: "![4C8CzYqMnnRFxfWW+ycp+g==]"

@@ -1,0 +1,18 @@
+{
+  "main": "ecommerce-common-errors.raml",
+  "assetId": "ecommerce-common-errors",
+  "groupId": "98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2",
+  "version": "1.1.0",
+  "name": "E-commerce Common Errors",
+  "classifier": "raml-fragment",
+  "apiVersion": "v1",
+  "tags": [
+    "common",
+    "errors",
+    "shared",
+    "envelope"
+  ],
+  "categories": {
+    "Business Domain": ["commons"]
+  }
+}

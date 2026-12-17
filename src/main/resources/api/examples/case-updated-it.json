@@ -1,0 +1,15 @@
+{
+  "caseId": "500Qy00000Xa5GhIAR",
+  "caseNumber": "00001044",
+  "subject": "Richiesta di rimborso per articolo difettoso",
+  "description": "Il cliente segnala che il trapano ricevuto il 25 novembre non si accende e chiede il rimborso. Ha inviato le foto del prodotto.",
+  "status": "CLOSED",
+  "priority": "HIGH",
+  "origin": "PHONE",
+  "accountId": "001Qy00000Rz8WqIAN",
+  "contactId": "003Qy00000Sk6BxIAR",
+  "isClosed": true,
+  "createdAt": "2026-12-01T15:22:08Z",
+  "closedAt": "2026-12-02T09:30:14Z",
+  "lastModifiedAt": "2026-12-02T09:30:14Z"
+}

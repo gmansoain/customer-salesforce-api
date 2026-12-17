@@ -1,0 +1,14 @@
+#%RAML 1.0 Trait
+displayName: Basic Challenge
+description: |
+  Adds the `WWW-Authenticate` Basic challenge to the 401 response of an
+  operation. Apply it next to `errors.hasErrors` on operations secured with
+  `basicAuth`. See `bearerChallenge` for why the scheme's own describedBy
+  responses are not enough.
+responses:
+  401:
+    headers:
+      WWW-Authenticate:
+        description: Basic challenge.
+        type: string
+        example: Basic realm="ecommerce"

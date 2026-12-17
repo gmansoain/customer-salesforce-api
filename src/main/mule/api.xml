@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mule xmlns="http://www.mulesoft.org/schema/mule/core" xmlns:apikit="http://www.mulesoft.org/schema/mule/mule-apikit" xmlns:doc="http://www.mulesoft.org/schema/mule/documentation" xmlns:http="http://www.mulesoft.org/schema/mule/http" xmlns:tracing="http://www.mulesoft.org/schema/mule/tracing" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://www.mulesoft.org/schema/mule/core http://www.mulesoft.org/schema/mule/core/current/mule.xsd http://www.mulesoft.org/schema/mule/http http://www.mulesoft.org/schema/mule/http/current/mule-http.xsd http://www.mulesoft.org/schema/mule/mule-apikit http://www.mulesoft.org/schema/mule/mule-apikit/current/mule-apikit.xsd http://www.mulesoft.org/schema/mule/tracing http://www.mulesoft.org/schema/mule/tracing/current/mule-tracing.xsd">
+
+	<apikit:config name="api-config" api="api.raml" outboundHeadersMapName="outboundHeaders" httpStatusVarName="httpStatus" doc:name="APIkit Router Config" />
+
+	<flow name="api-main" doc:name="API Main" doc:description="Entry listener: sets the request logging context and routes to the Case and health flows via APIkit.">
+		<http:listener config-ref="HTTP_Listener_config" path="/${api.version}/*" doc:name="HTTP Listener" doc:description="Receives API requests on /v1/*; TLS terminates at the gateway edge.">
+			<http:response statusCode="#[vars.httpStatus default 200]">
+				<http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+			</http:response>
+			<http:error-response statusCode="#[vars.httpStatus default 500]">
+				<http:body><![CDATA[#[payload]]]></http:body>
+				<http:headers><![CDATA[#[vars.outboundHeaders default {}]]]></http:headers>
+			</http:error-response>
+		</http:listener>
+		<flow-ref doc:name="setRequestLoggingContext" name="setRequestLoggingContext" />
+		<tracing:set-logging-variable doc:name="caseId" variableName="caseId" value="#[attributes.uriParams.caseId default '']" />
+		<apikit:router config-ref="api-config" doc:name="APIkit Router" />
+	</flow>
+
+	<flow name="api-console" doc:name="API Console" doc:description="Serves the APIkit console for exploring the Customer Salesforce API contract.">
+		<http:listener config-ref="HTTP_Listener_config" path="/console/*" doc:name="HTTP Listener">
+			<http:response statusCode="#[vars.httpStatus default 200]">
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:response>
+			<http:error-response statusCode="#[vars.httpStatus default 500]">
+				<http:body>#[payload]</http:body>
+				<http:headers>#[vars.outboundHeaders default {}]</http:headers>
+			</http:error-response>
+		</http:listener>
+		<apikit:console config-ref="api-config" doc:name="APIkit Console" />
+	</flow>
+
+	<!-- ─── Cases resource (this release) ─────────────────────────────── -->
+	<flow name="get:\cases:api-config" doc:name="Route List Cases">
+		<flow-ref doc:name="listCases" name="listCases" />
+	</flow>
+	<flow name="post:\cases:application\json:api-config" doc:name="Route Create Case">
+		<flow-ref doc:name="createCase" name="createCase" />
+	</flow>
+	<flow name="get:\cases\(caseId):api-config" doc:name="Route Get Case">
+		<flow-ref doc:name="getCaseById" name="getCaseById" />
+	</flow>
+	<flow name="patch:\cases\(caseId):application\merge-patch+json:api-config" doc:name="Route Update Case">
+		<flow-ref doc:name="updateCase" name="updateCase" />
+	</flow>
+	<flow name="delete:\cases\(caseId):api-config" doc:name="Route Delete Case">
+		<flow-ref doc:name="deleteCase" name="deleteCase" />
+	</flow>
+
+	<!-- ─── Health ────────────────────────────────────────────────────── -->
+	<flow name="get:\alive:api-config" doc:name="Route Liveness">
+		<flow-ref doc:name="checkLiveness" name="checkLiveness" />
+	</flow>
+	<flow name="get:\ready:api-config" doc:name="Route Readiness">
+		<flow-ref doc:name="checkReadiness" name="checkReadiness" />
+	</flow>
+
+	<!-- Accounts and Contacts routes are defined in the contract but not
+	     implemented in this release; APIkit returns APIKIT:NOT_IMPLEMENTED
+	     (CUST-SYS-002, HTTP 501) for them. -->
+
+</mule>

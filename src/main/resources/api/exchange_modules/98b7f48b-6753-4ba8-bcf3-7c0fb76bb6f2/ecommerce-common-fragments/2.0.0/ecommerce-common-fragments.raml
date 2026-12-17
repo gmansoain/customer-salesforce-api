@@ -1,0 +1,167 @@
+#%RAML 1.0 Library
+usage: |
+  Cross-cutting RAML artifacts shared by every e-commerce API (System,
+  Process, Experience) that are not error-related (see
+  `ecommerce-common-errors` for the error envelope and `hasErrors`).
+
+  Contents:
+    - `correlatable` — optional `X-Correlation-Id` request header.
+    - `paginated`    — `offset` / `limit` query parameters plus the
+                       `X-Total-Count`, `X-Offset`, `X-Limit` response
+                       headers on the 200 response.
+    - `HealthAlive`, `HealthReady`, `HealthDependency` — payload types for
+      the `/alive` and `/ready` functional-monitoring probes.
+    - Annotation types for governance metadata: `layer`, `domain`,
+      `lifecycle`, `audience`, `slaTier`, `owner`, `costCenter`, `compliance`,
+      `deprecated`, `lastModifiedBy`.
+      Apply with the library prefix, e.g. `(common.audience): internal`.
+types:
+  HealthAlive: !include types/HealthAlive.raml
+  # HealthReady and HealthDependency are both declared inline (not !include'd).
+  # HealthDependency is self-referential, and an included type file resolves
+  # type names against the CONSUMER's scope, so HealthReady must live here too
+  # for `items: HealthDependency` to resolve in this library's own scope.
+  HealthReady:
+    displayName: Health — Ready
+    description: |
+      Readiness response returned by `GET /ready`. Aggregates the status of every
+      critical downstream dependency into an overall `status` value.
+
+      Each entry in `dependencies[]` is a `HealthDependency`. When a dependency
+      is itself an API exposing `/ready`, its own dependencies are nested under
+      it so a single call shows the full chain.
+
+      Status mapping:
+        - `OK`       — every dependency is `UP`.
+        - `DEGRADED` — some dependencies are `DOWN`, others `UP`; the API can
+                       still serve reduced functionality. Only emitted by APIs
+                       with more than one dependency.
+        - `OFFLINE`  — every critical dependency is `DOWN`; the API cannot serve
+                       business requests.
+    type: object
+    additionalProperties: false
+    properties:
+      apiName:
+        displayName: API Name
+        type: string
+        example: example-resource-api
+      apiVersion:
+        displayName: API Version
+        type: string
+        pattern: '^[0-9]+\.[0-9]+\.[0-9]+$'
+        example: 1.0.0
+      dependencies:
+        displayName: Dependencies
+        description: Health of each critical downstream dependency.
+        type: array
+        minItems: 1
+        items: HealthDependency
+      runtime:
+        displayName: Runtime
+        type: string
+        example: 4.4.0
+      status:
+        displayName: Overall Status
+        description: Aggregated status across the `dependencies[]` array.
+        type: string
+        enum: [OK, DEGRADED, OFFLINE]
+        example: OK
+      timeStamp:
+        displayName: Timestamp
+        type: datetime
+        example: 2026-09-19T06:12:06.978Z
+  # HealthDependency is defined inline (not !include'd) because its
+  # `dependencies` array is self-referential — RAML fragments cannot
+  # `!include` themselves without triggering a cyclic-reference error.
+  # Declaring it here in the `types:` scope lets the recursion resolve
+  # by type name.
+  HealthDependency:
+    displayName: Health Dependency
+    description: |
+      Health status of a single downstream dependency this API relies on.
+      Emitted as an element of `HealthReady.dependencies[]`.
+
+      When the dependency is itself an API that exposes `/ready`, its own
+      downstream dependencies are nested under the optional `dependencies`
+      array so consumers of the top-level `/ready` can see the full chain
+      in one call. Leaf dependencies (databases, message brokers, SAP)
+      omit it.
+    type: object
+    additionalProperties: false
+    properties:
+      name:
+        displayName: Name
+        description: Human-readable name of the dependency (e.g. `SAP`, `Database`).
+        type: string
+        example: Database
+      status:
+        displayName: Status
+        description: Result of the most recent shallow health check.
+        type: string
+        enum: [UP, DOWN]
+        example: UP
+      dependencies:
+        displayName: Dependencies
+        description: |
+          When this dependency is itself an API exposing `/ready`, its own
+          downstream dependencies are nested here. Absent for leaf deps.
+        type: array
+        required: false
+        items: HealthDependency
+traits:
+  correlatable: !include traits/correlatable.raml
+  paginated:    !include traits/paginated.raml
+  customerOperation:  !include traits/customer-operation.raml
+  internalOperation:  !include traits/internal-operation.raml
+  partnerIntegration: !include traits/partner-integration.raml
+annotationTypes:
+  # layer, domain and lifecycle are declared inline (not !include'd): AMF ignores
+  # `allowedTargets` on an included AnnotationTypeDeclaration file, so inline is
+  # the only way to make "API root only" actually enforced.
+  layer:
+    displayName: API Layer
+    description: |
+      API-led layer this API belongs to. It drives the security baseline, the
+      correlation-id rules and which audience trait the API's operations use.
+      Matches the API Layer tag on the Exchange asset.
+    type: string
+    enum: [experience-api, process-api, system-api]
+    allowedTargets: API
+  domain:
+    displayName: Business Domain
+    description: |
+      Business domain the API belongs to, as a kebab-case slug. Matches the
+      Business Domain category on the Exchange asset and the domain segment of
+      the asset name (for example `catalog-products-sap-api` is in `catalog`).
+    type: string
+    enum:
+      - catalog
+      - pricing
+      - inventory
+      - cart
+      - order
+      - payment
+      - shipping
+      - customer
+      - promotion
+      - return
+      - notification
+      - search
+    allowedTargets: API
+  lifecycle:
+    displayName: Lifecycle
+    description: |
+      Lifecycle stage of the API. `draft` is unpublished. `beta` is published
+      but may still change. `stable` is production-ready. `deprecated` has a
+      successor and a sunset date. `retired` is removed. Matches the Lifecycle
+      tag on the Exchange asset.
+    type: string
+    enum: [draft, beta, stable, deprecated, retired]
+    allowedTargets: API
+  audience:       !include annotationTypes/audience.raml
+  slaTier:        !include annotationTypes/slaTier.raml
+  owner:          !include annotationTypes/owner.raml
+  costCenter:     !include annotationTypes/costCenter.raml
+  compliance:     !include annotationTypes/compliance.raml
+  deprecated:     !include annotationTypes/deprecated.raml
+  lastModifiedBy: !include annotationTypes/lastModifiedBy.raml

@@ -1,0 +1,70 @@
+[
+  {
+    "accountId": "001Qy00000KpLx7IAF",
+    "name": "Northgate Electronics Ltd",
+    "accountType": "CUSTOMER_DIRECT",
+    "industry": "Electronics",
+    "phone": "+441614960123",
+    "website": "https://www.northgate-electronics.example",
+    "billingAddress": {
+      "street": "27 Oldham Street",
+      "city": "Manchester",
+      "stateProvince": "Greater Manchester",
+      "postalCode": "M4 1LE",
+      "countryCode": "GB"
+    },
+    "shippingAddress": {
+      "street": "Unit 4, Trafford Park Road",
+      "city": "Manchester",
+      "stateProvince": "Greater Manchester",
+      "postalCode": "M17 1PA",
+      "countryCode": "GB"
+    },
+    "description": "Retailer of consumer electronics with six stores in the North West of England. Trade orders are placed through the partner portal.",
+    "createdAt": "2026-11-24T09:12:41Z",
+    "lastModifiedAt": "2026-11-24T09:12:41Z"
+  },
+  {
+    "accountId": "001Qy00000Mt3HaIAJ",
+    "name": "Distribuciones Levante S.L.",
+    "accountType": "PROSPECT",
+    "industry": "Retail",
+    "phone": "+34917034820",
+    "website": "https://www.distribuciones-levante.example",
+    "billingAddress": {
+      "street": "Calle de Alcalá 142",
+      "city": "Madrid",
+      "stateProvince": "Madrid",
+      "postalCode": "28009",
+      "countryCode": "ES"
+    },
+    "description": "Distribuidor de electrónica de consumo con tres almacenes en la Comunidad de Madrid. Pendiente de la primera oferta comercial.",
+    "createdAt": "2026-11-26T14:03:17Z",
+    "lastModifiedAt": "2026-11-26T14:03:17Z"
+  },
+  {
+    "accountId": "001Qy00000Rz8WqIAN",
+    "name": "Ferramenta Rossi S.r.l.",
+    "accountType": "CUSTOMER_CHANNEL",
+    "industry": "Machinery",
+    "phone": "+390289012345",
+    "website": "https://www.ferramenta-rossi.example",
+    "billingAddress": {
+      "street": "Via Torino 54",
+      "city": "Milano",
+      "stateProvince": "MI",
+      "postalCode": "20123",
+      "countryCode": "IT"
+    },
+    "shippingAddress": {
+      "street": "Via dell'Industria 18",
+      "city": "Rho",
+      "stateProvince": "MI",
+      "postalCode": "20017",
+      "countryCode": "IT"
+    },
+    "description": "Rivenditore di utensili e componenti elettronici per l'industria, con sede a Milano. Acquista tramite il canale distributori.",
+    "createdAt": "2026-11-27T10:45:09Z",
+    "lastModifiedAt": "2026-11-27T10:45:09Z"
+  }
+]

@@ -1,0 +1,120 @@
+#%RAML 1.0 Trait
+displayName: Standard Error Responses
+description: |
+  Attaches the standard 4xx/5xx error responses every operation on this
+  API can return. Applied at resource level so all methods inherit them
+  without restating. See `docs/error-handling-strategy.md` for the full
+  envelope, taxonomy, and code catalog; `documentation/errors.md` for
+  this API's code list.
+
+  Each response body uses an `examples:` map, one entry per `errorCode`
+  variant that can produce that HTTP status. The examples use the
+  placeholder domain prefix `DOMAIN`, and an API adds examples with its own
+  prefix. Consumers can refer to the example key (e.g. `missingField`) to
+  see the shape expected for that specific code.
+responses:
+  400:
+    description: |
+      Validation failure (`DOMAIN-VAL-001`). `details[]` carries one or
+      more field-level entries.
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          missingField:    !include ../examples/ErrorResponse-DOMAIN-VAL-001-missing-field.json
+          invalidType:     !include ../examples/ErrorResponse-DOMAIN-VAL-001-invalid-type.json
+          invalidEnum:     !include ../examples/ErrorResponse-DOMAIN-VAL-001-invalid-enum.json
+          invalidPattern:  !include ../examples/ErrorResponse-DOMAIN-VAL-001-invalid-pattern.json
+  401:
+    description: Missing or invalid credentials (`DOMAIN-AUTH-001`).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          unauthenticated: !include ../examples/ErrorResponse-DOMAIN-AUTH-001.json
+  403:
+    description: |
+      Credentials are valid but the consumer's contract does not grant
+      access to this resource or operation (`DOMAIN-AUTHZ-001`).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          forbidden: !include ../examples/ErrorResponse-DOMAIN-AUTHZ-001.json
+  404:
+    description: |
+      Route-level 404 (`DOMAIN-RES-000`) when the request path is not
+      defined on this API; business-level 404 (`DOMAIN-RES-001`) when
+      the request path is defined but the specific resource does not
+      exist (including soft-deleted resources).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          routeNotFound:    !include ../examples/ErrorResponse-DOMAIN-RES-000.json
+          resourceNotFound: !include ../examples/ErrorResponse-DOMAIN-RES-001.json
+  405:
+    description: The HTTP method is not supported on this resource (`DOMAIN-VAL-002`).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          methodNotAllowed: !include ../examples/ErrorResponse-DOMAIN-VAL-002.json
+  406:
+    description: The requested media type cannot be produced (`DOMAIN-VAL-003`).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          notAcceptable: !include ../examples/ErrorResponse-DOMAIN-VAL-003.json
+  409:
+    description: |
+      Business-rule violation (`DOMAIN-BUS-001`): a state transition
+      inconsistent with the current resource state (e.g. deactivating an
+      already-inactive resource). Or database constraint violation
+      (`DOMAIN-BUS-002`): foreign key, unique, or check constraint failed.
+      `details[]` carries the specific reason.
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          alreadyInactive: !include ../examples/ErrorResponse-DOMAIN-BUS-001-already-inactive.json
+          softDeleted:     !include ../examples/ErrorResponse-DOMAIN-BUS-001-soft-deleted.json
+          fkViolation:     !include ../examples/ErrorResponse-DOMAIN-BUS-002-fk-violation.json
+          uniqueViolation: !include ../examples/ErrorResponse-DOMAIN-BUS-002-unique-violation.json
+          checkViolation:  !include ../examples/ErrorResponse-DOMAIN-BUS-002-check-violation.json
+  415:
+    description: The request `Content-Type` is not supported (`DOMAIN-VAL-004`).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          unsupportedMediaType: !include ../examples/ErrorResponse-DOMAIN-VAL-004.json
+  500:
+    description: |
+      Internal error (`DOMAIN-SYS-001`): typically a non-constraint SQL
+      error or an unhandled branch. Or unknown/catch-all (`DOMAIN-UNK-001`):
+      the central handler did not recognize the underlying Mule error
+      type; fires alerts for investigation.
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          internalError: !include ../examples/ErrorResponse-DOMAIN-SYS-001.json
+          unknownError:  !include ../examples/ErrorResponse-DOMAIN-UNK-001.json
+  501:
+    description: A documented operation is not yet implemented (`DOMAIN-SYS-002`).
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          notImplemented: !include ../examples/ErrorResponse-DOMAIN-SYS-002.json
+  503:
+    description: |
+      A critical dependency is unavailable (`DOMAIN-DEP-001`). Consult
+      `/ready` for dependency detail.
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          dependencyFailure: !include ../examples/ErrorResponse-DOMAIN-DEP-001.json

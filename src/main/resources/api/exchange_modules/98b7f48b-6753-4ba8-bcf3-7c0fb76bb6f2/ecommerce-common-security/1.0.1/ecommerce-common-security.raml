@@ -1,0 +1,29 @@
+#%RAML 1.0 Library
+usage: |
+  Security schemes shared by every e-commerce API. Add this library to `uses:`
+  and reference a scheme with `securedBy: [security.<name>]`.
+
+  Schemes:
+    - `mulesoftClientId` — MuleSoft Client ID Enforcement. Process and System
+      APIs. Sent as `client_id` / `client_secret` headers. Used by System and
+      Process APIs.
+    - `oauth2` — OAuth 2.0 Client Credentials. Experience APIs. Not used yet;
+      token endpoint is a placeholder.
+    - `jwt` — Bearer JWT presented as `Authorization: Bearer`. Not used yet.
+    - `basicAuth` — HTTP Basic. Not used yet; exceptional cases only.
+
+  Traits (apply next to `errors.hasErrors` on each operation):
+    - `bearerChallenge` — `WWW-Authenticate` on 401/403 for `oauth2` and `jwt`.
+    - `basicChallenge`  — `WWW-Authenticate` on 401 for `basicAuth`.
+    Example: `is: [errors.hasErrors, security.bearerChallenge]`.
+
+  Which scheme an API may declare is decided by its layer (org guide §11), not
+  by this library. Each scheme carries its own 401/403 responses and examples.
+securitySchemes:
+  mulesoftClientId: !include securitySchemes/mulesoft-client-id.raml
+  oauth2:           !include securitySchemes/oauth2.raml
+  jwt:              !include securitySchemes/jwt.raml
+  basicAuth:        !include securitySchemes/basic-auth.raml
+traits:
+  bearerChallenge: !include traits/bearer-challenge.raml
+  basicChallenge:  !include traits/basic-challenge.raml

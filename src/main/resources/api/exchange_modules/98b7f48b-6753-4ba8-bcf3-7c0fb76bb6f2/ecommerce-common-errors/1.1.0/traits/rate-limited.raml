@@ -1,0 +1,64 @@
+#%RAML 1.0 Trait
+displayName: Rate Limited
+description: |
+  Declares the rate-limit contract of an operation on a rate-limited API. The
+  success response carries the `X-RateLimit-Limit`, `X-RateLimit-Remaining`
+  and `X-RateLimit-Reset` headers, and a `429` with `Retry-After` is returned
+  when the consumer exceeds its limit. Pass the operation's success status as
+  `successStatus`, for example `errors.rateLimited: { successStatus: 201 }`.
+  Add an API-specific `429` example with your domain's `SEC` code.
+responses:
+  <<successStatus>>:
+    headers:
+      X-RateLimit-Limit:
+        displayName: Rate Limit
+        description: Number of requests the consumer may make in the current window.
+        type: integer
+        minimum: 1
+        example: 300
+      X-RateLimit-Remaining:
+        displayName: Rate Limit Remaining
+        description: Number of requests the consumer has left in the current window.
+        type: integer
+        minimum: 0
+        example: 297
+      X-RateLimit-Reset:
+        displayName: Rate Limit Reset
+        description: Instant the current window resets, as UTC epoch seconds.
+        type: integer
+        minimum: 0
+        example: 1796205600
+  429:
+    description: |
+      The consumer exceeded its rate limit (`DOMAIN-SEC-001`). Wait at least
+      the number of seconds in `Retry-After` before sending another request.
+    headers:
+      Retry-After:
+        displayName: Retry After
+        description: Minimum number of seconds to wait before retrying.
+        type: integer
+        minimum: 0
+        example: 30
+      X-RateLimit-Limit:
+        displayName: Rate Limit
+        description: Number of requests the consumer may make in the current window.
+        type: integer
+        minimum: 1
+        example: 300
+      X-RateLimit-Remaining:
+        displayName: Rate Limit Remaining
+        description: Number of requests the consumer has left in the current window. Always 0 on this response.
+        type: integer
+        minimum: 0
+        example: 0
+      X-RateLimit-Reset:
+        displayName: Rate Limit Reset
+        description: Instant the current window resets, as UTC epoch seconds.
+        type: integer
+        minimum: 0
+        example: 1796205600
+    body:
+      application/json:
+        type: ErrorResponse
+        examples:
+          rateLimitExceeded: !include ../examples/ErrorResponse-DOMAIN-SEC-001.json

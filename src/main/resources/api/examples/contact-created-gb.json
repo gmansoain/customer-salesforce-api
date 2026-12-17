@@ -1,0 +1,21 @@
+{
+  "contactId": "003Qy00000Lm9TcIAJ",
+  "firstName": "Oliver",
+  "lastName": "Whitfield",
+  "email": "oliver.whitfield@northgate-electronics.example",
+  "phone": "+441614960187",
+  "mobilePhone": "+447700900315",
+  "jobTitle": "Procurement Manager",
+  "department": "Purchasing",
+  "accountId": "001Qy00000KpLx7IAF",
+  "mailingAddress": {
+    "street": "27 Oldham Street",
+    "city": "Manchester",
+    "stateProvince": "Greater Manchester",
+    "postalCode": "M4 1LE",
+    "countryCode": "GB"
+  },
+  "hasOptedOutOfEmail": false,
+  "createdAt": "2026-11-24T09:31:05Z",
+  "lastModifiedAt": "2026-11-24T09:31:05Z"
+}

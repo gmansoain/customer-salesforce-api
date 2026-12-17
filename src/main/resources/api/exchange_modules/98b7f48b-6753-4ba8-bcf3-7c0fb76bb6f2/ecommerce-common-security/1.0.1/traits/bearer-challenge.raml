@@ -1,0 +1,21 @@
+#%RAML 1.0 Trait
+displayName: Bearer Challenge
+description: |
+  Adds the RFC 6750 `WWW-Authenticate` challenge to the 401 and 403 responses
+  of an operation. Apply it next to `errors.hasErrors` on operations secured
+  with `oauth2` or `jwt`. The scheme's own describedBy responses are not carried
+  onto operations, so this trait is what makes the challenge visible in the
+  contract.
+responses:
+  401:
+    headers:
+      WWW-Authenticate:
+        description: Bearer challenge with the RFC 6750 error code.
+        type: string
+        example: Bearer error="invalid_token"
+  403:
+    headers:
+      WWW-Authenticate:
+        description: Bearer challenge with the RFC 6750 error code.
+        type: string
+        example: Bearer error="insufficient_scope"
