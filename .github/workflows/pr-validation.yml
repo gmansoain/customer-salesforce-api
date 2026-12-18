@@ -46,7 +46,11 @@ jobs:
         env:
           MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
           MULE_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
-        run: mvn clean package -B -s .maven/settings.xml
+          # Decrypts the committed ![...] secrets so the app starts under MUnit.
+          # Must be the same key the values were encrypted with. Unavailable to
+          # fork PRs (GitHub withholds secrets) — MUnit would fail there.
+          SECURE_KEY: ${{ secrets.SECURE_KEY }}
+        run: mvn clean package -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
 
   # ── Publish the review report (reports/) to GitHub Pages; comment the URL on the PR ──
   # The agent generates the HTML with /mule-ecommerce-review-app before opening the PR (committed in reports/).

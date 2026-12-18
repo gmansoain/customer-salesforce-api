@@ -47,6 +47,14 @@
 						</formats>
 					</coverage>
 					<runtimeVersion>${app.runtime}</runtimeVersion>
+					<!-- Forward secure.key into the MUnit runtime so the
+					     secure-properties config can decrypt the ![...] creds
+					     at app startup. Value comes from -Dsecure.key (the
+					     SECURE_KEY secret in CI); a bare -D on Maven does not
+					     propagate to MUnit's separate runtime process. -->
+					<systemPropertyVariables>
+						<secure.key>${secure.key}</secure.key>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 		</plugins>
