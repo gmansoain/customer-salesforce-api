@@ -3,8 +3,9 @@ api:
   build: "${project.version}"
   version: "v1"
   runtime: "${app.runtime}"
-  # Autodiscovery / API Manager instance id. Supplied per-environment at
-  # deploy (GitHub env var API_ID / -Dapi.id); placeholder here.
+  # Autodiscovery / API Manager instance id. Computed at deploy time — the deploy
+  # workflow finds-or-creates the APIM instance and injects the id via -Dapi.id
+  # (<secureProperties>). This literal is only a placeholder for local/standalone runs.
   id: "123456"
 
 salesforce:

@@ -1,0 +1,159 @@
+name: Deploy
+
+# Manual deploy. `target_env` selects the GitHub Environment (its vars/secrets + approval gate).
+# One Maven lifecycle builds + runs MUnit + deploys, so a MUnit failure stops the run before any deploy.
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: Target environment
+        type: choice
+        options:
+          - Sandbox
+          - Production
+        required: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target_env }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: ${{ runner.os }}-maven-
+      - name: Write Maven settings (Exchange auth)
+        env:
+          MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
+          MULE_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
+        run: |
+          mkdir -p .maven
+          cat > .maven/settings.xml <<'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+            <servers>
+              <server>
+                <id>anypoint-exchange-v3</id>
+                <username>~~~Client~~~</username>
+                <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
+              </server>
+            </servers>
+          </settings>
+          EOF
+
+      # ── Ensure the API Manager instance + mandatory policy; compute api.id ──
+      # customer-salesforce-api is a SYSTEM API → mandatory policy = Client-ID Enforcement.
+      # Finds the instance for this asset in the target env; creates a Mule 4 / CloudHub 2.0
+      # autodiscovery instance (no --withProxy) if missing; applies the policy if absent; exports
+      # api_id for the deploy step below (consumed as ${env.api_id} in the parent-pom block).
+      #
+      # OUTWARD-FACING — runs only on a real dispatch (anypoint-cli-v4 can't run in the dev
+      # sandbox, so this is authored, not tenant-verified). The connected app behind
+      # ANYPOINT_CLIENT_ID/SECRET must hold API Manager scopes (Manage APIs + Manage Policies).
+      # Values tagged CONFIRM are tenant facts to verify before the first real dispatch.
+      - name: Ensure API Manager instance + policy
+        id: apim
+        env:
+          ANYPOINT_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
+          ANYPOINT_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
+          ANYPOINT_ORG: ${{ secrets.MULE_BG_ID }}
+          ANYPOINT_ENV: ${{ vars.ENVIRONMENT }}
+          ASSET_ID: ${{ github.event.repository.name }}         # = customer-salesforce-api
+          ASSET_VERSION: ${{ vars.API_ASSET_VERSION }}          # CONFIRM: Exchange-published spec asset version (e.g. 1.0.0)
+          ENDPOINT_URI: "https://placeholder.invalid"           # CONFIRM: basic-endpoint implementation URI
+          POLICY_ID: client-id-enforcement
+          POLICY_CONFIG: "{\"credentialsOriginHasHttpBasicAuthenticationHeader\":\"customExpression\",\"clientIdExpression\":\"#[attributes.headers['client_id']]\",\"clientSecretExpression\":\"#[attributes.headers['client_secret']]\"}"
+        run: |
+          set -euo pipefail
+          npm install -g anypoint-cli-v4-public >/dev/null 2>&1
+          LABEL="${ASSET_ID}-${ANYPOINT_ENV}"
+
+          # 1) Find an existing instance for this asset+label in the selected environment
+          API_ID="$(anypoint-cli-v4 api-mgr:api:list \
+            --assetId "$ASSET_ID" --instanceLabel "$LABEL" --output json \
+            | jq -r 'if type=="array" then .[0].id else (.apis[0].id // .[0].id) end // empty')"
+          # ^ CONFIRM the jq path against your tenant's api:list JSON shape (a wrong path => duplicate instances).
+
+          # 2) Create a Mule 4 / CloudHub 2.0 autodiscovery instance (no --withProxy) if missing
+          if [ -z "$API_ID" ]; then
+            API_ID="$(anypoint-cli-v4 api-mgr:api:manage "$ASSET_ID" "$ASSET_VERSION" \
+              --muleVersion4OrAbove --deploymentType cloudhub2 --type http \
+              --apiInstanceLabel "$LABEL" \
+              --scheme https --port 443 --path / --responseTimeout 60000 \
+              --endpointUri "$ENDPOINT_URI" \
+              --output json | jq -r '.id')"
+          fi
+          test -n "$API_ID"
+          echo "api_id=$API_ID" >> "$GITHUB_OUTPUT"
+          echo "API Manager instance id: $API_ID"
+
+          # 3) Apply the mandatory policy (Client-ID Enforcement) if not already present.
+          #    --policyVersion omitted → latest; --groupId omitted → MuleSoft group id.
+          if ! anypoint-cli-v4 api-mgr:policy:list "$API_ID" --output json \
+               | jq -e --arg p "$POLICY_ID" 'any((.[]?, .policies[]?); .assetId==$p)' >/dev/null 2>&1; then
+            anypoint-cli-v4 api-mgr:policy:apply "$API_ID" "$POLICY_ID" --config "$POLICY_CONFIG"
+          fi
+
+      - name: Build + MUnit + deploy to CloudHub 2.0
+        env:
+          MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
+          MULE_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
+          MULE_BG_ID: ${{ secrets.MULE_BG_ID }}
+          SECURE_KEY: ${{ secrets.SECURE_KEY }}
+          client_id: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_ID }}
+          client_secret: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_SECRET }}
+          environment: ${{ vars.ENVIRONMENT }}
+          target: ${{ vars.TARGET }}
+          api_id: ${{ steps.apim.outputs.api_id }}   # from the "Ensure API Manager instance + policy" step above
+          replicas: ${{ vars.REPLICAS }}
+          cores: ${{ vars.CORES }}
+          app_env: ${{ vars.APP_ENV }}
+          collector_host: ${{ vars.COLLECTOR_HOST }}
+        run: mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml
+
+      # ── Functional tests (Postman) against the deployed app — /ready smoke + happy paths ──
+      # Runs the APP-LOCAL collection's CloudHub folder. The collection is generated per-app by the
+      # postman-testing skill (/mule-ecommerce-test-app); if it isn't present yet, this step skips (no fail).
+      # Rollback-on-failure is a later iteration (P5).
+      - name: Functional tests (Postman)
+        if: success()
+        env:
+          POSTMAN_API_KEY: ${{ secrets.POSTMAN_API_KEY }}          # optional — set to push results to the workspace
+          APP_HOSTNAME: ${{ vars.APP_HOSTNAME }}                   # deployed base host, per-env (CONFIRM after first deploy)
+          POSTMAN_CLIENT_ID: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_ID }}
+          POSTMAN_CLIENT_SECRET: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          COLL="postman/collections/customer-salesforce-api"
+          if [ ! -d "$COLL" ]; then
+            echo "::warning::No app-local Postman collection at $COLL — generate it with /mule-ecommerce-test-app. Skipping."
+            exit 0
+          fi
+          npm install -g postman-cli >/dev/null 2>&1
+          # Build the environment from GitHub vars/secrets at runtime (never committed); jq encodes values safely.
+          jq -n --arg h "$APP_HOSTNAME" --arg ci "$POSTMAN_CLIENT_ID" --arg cs "$POSTMAN_CLIENT_SECRET" \
+            '{name:"ci",values:[
+              {key:"hostname-customer-salesforce-api",value:$h,enabled:true},
+              {key:"version_sapi",value:"v1",enabled:true},
+              {key:"postman_client_id",value:$ci,enabled:true},
+              {key:"postman_client_secret",value:$cs,enabled:true}]}' > postman-env.json
+          if [ -n "${POSTMAN_API_KEY:-}" ]; then postman login --with-api-key "$POSTMAN_API_KEY"; fi
+          # Local collection → cli reporter only; keep evidence with --output; exit code is NOT suppressed (the gate).
+          postman collection run "$COLL" \
+            --environment postman-env.json \
+            --folder "CUSTOMER SALESFORCE API" \
+            --output postman-run
+      - name: Upload Postman run
+        if: ${{ always() && hashFiles('postman-run/**') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: postman-run
+          path: postman-run

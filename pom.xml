@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2</groupId>
 		<artifactId>ecommerce-parent-pom</artifactId>
-		<version>1.0.6</version>
+		<version>1.0.7</version>
 	</parent>
 
 	<groupId>98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2</groupId>
