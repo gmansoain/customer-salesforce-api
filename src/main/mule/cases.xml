@@ -63,10 +63,12 @@ var whereClause = if (isEmpty(conditions)) "" else " WHERE " ++ (conditions join
 			<ee:message>
 				<ee:set-payload><![CDATA[%dw 2.0
 import dwl::caseMappings
+import drop, take from dw::core::Arrays
 output application/json
 var all = payload default []
+var page = (all drop vars.paging.offset) take vars.paging.limit
 ---
-(all[vars.paging.offset to -1] default [])[0 to (vars.paging.limit - 1)] default [] map caseMappings::toCanonicalCase($)]]></ee:set-payload>
+page map caseMappings::toCanonicalCase($)]]></ee:set-payload>
 			</ee:message>
 			<ee:variables>
 				<ee:set-variable variableName="outboundHeaders"><![CDATA[%dw 2.0
