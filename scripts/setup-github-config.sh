@@ -49,6 +49,7 @@ for s in \
   MULE_BG_ID \
   SECURE_KEY
 do
+  echo ">> Enter value for secret: $s"
   gh secret set "$s" --repo "$REPO"
 done
 # Optional — only to push post-deploy Postman run results to the Postman workspace:
