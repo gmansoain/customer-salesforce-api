@@ -56,6 +56,7 @@ jobs:
   # The agent generates the HTML with /mule-ecommerce-review-app before opening the PR (committed in reports/).
   # NOTE: this is the repo's single Pages site (latest PR wins) — true per-PR previews (gh-pages/pr-<N>/) are a
   # later refinement. Pages on a PRIVATE repo needs a paid plan; a fork PR gets a read-only token (publish is skipped).
+  # The publish is best-effort (continue-on-error on upload/deploy): it never fails the PR, which is gated by build-and-test.
   publish-review-report:
     needs: build-and-test
     runs-on: ubuntu-latest
@@ -89,13 +90,19 @@ jobs:
           fi
       - uses: actions/upload-pages-artifact@v3
         if: ${{ env.skip != 'true' }}
+        continue-on-error: true
         with:
           path: reports
       - id: deploy
         if: ${{ env.skip != 'true' }}
+        # Best-effort preview — never gate the PR on it. A pull_request run from a feature
+        # branch can't publish to the repo's single Pages site (the Pages deployments API
+        # 404s for a non-default ref), and a fork PR has no pages:write token. The real gate
+        # is build-and-test. True per-PR previews (gh-pages/pr-<N>/) are a later refinement.
+        continue-on-error: true
         uses: actions/deploy-pages@v4
       - name: Comment the report URL
-        if: ${{ env.skip != 'true' }}
+        if: ${{ env.skip != 'true' && steps.deploy.outcome == 'success' }}
         uses: actions/github-script@v7
         with:
           script: |
