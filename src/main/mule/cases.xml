@@ -63,10 +63,12 @@ var whereClause = if (isEmpty(conditions)) "" else " WHERE " ++ (conditions join
 			<ee:message>
 				<ee:set-payload><![CDATA[%dw 2.0
 import dwl::caseMappings
+import drop, take from dw::core::Arrays
 output application/json
 var all = payload default []
+var page = (all drop vars.paging.offset) take vars.paging.limit
 ---
-(all[vars.paging.offset to -1] default [])[0 to (vars.paging.limit - 1)] default [] map caseMappings::toCanonicalCase($)]]></ee:set-payload>
+page map caseMappings::toCanonicalCase($)]]></ee:set-payload>
 			</ee:message>
 			<ee:variables>
 				<ee:set-variable variableName="outboundHeaders"><![CDATA[%dw 2.0
@@ -79,7 +81,7 @@ output application/java
 }]]></ee:set-variable>
 			</ee:variables>
 		</ee:transform>
-		<set-variable value="200" doc:name="httpStatus = 200" variableName="httpStatus" />
+		<set-variable value="#[200]" doc:name="httpStatus = 200" variableName="httpStatus" />
 		<logger level="INFO" doc:name="Log request finished" message="Finished LIST CASES request successfully" />
 	</flow>
 
@@ -103,7 +105,7 @@ output application/json
 caseMappings::toCanonicalCase(payload[0])]]></ee:set-payload>
 					</ee:message>
 				</ee:transform>
-				<set-variable value="200" doc:name="httpStatus = 200" variableName="httpStatus" />
+				<set-variable value="#[200]" doc:name="httpStatus = 200" variableName="httpStatus" />
 				<logger level="INFO" doc:name="Log request finished" message="Finished GET CASE BY ID request successfully" />
 			</when>
 			<otherwise>
@@ -151,7 +153,7 @@ output application/java
 { "location": "/cases/" ++ vars.newCaseId }]]></ee:set-variable>
 					</ee:variables>
 				</ee:transform>
-				<set-variable value="201" doc:name="httpStatus = 201" variableName="httpStatus" />
+				<set-variable value="#[201]" doc:name="httpStatus = 201" variableName="httpStatus" />
 				<logger level="INFO" doc:name="Log request finished" message="Finished CREATE CASE request successfully" />
 			</when>
 			<otherwise>
@@ -192,7 +194,7 @@ output application/json
 caseMappings::toCanonicalCase(payload[0])]]></ee:set-payload>
 					</ee:message>
 				</ee:transform>
-				<set-variable value="200" doc:name="httpStatus = 200" variableName="httpStatus" />
+				<set-variable value="#[200]" doc:name="httpStatus = 200" variableName="httpStatus" />
 				<logger level="INFO" doc:name="Log request finished" message="Finished UPDATE CASE request successfully" />
 			</when>
 			<otherwise>
@@ -218,7 +220,7 @@ output application/java
 		<choice doc:name="Deleted?">
 			<when expression="#[(payload.items[0].successful default payload[0].successful) default false]">
 				<set-payload value="#[null]" doc:name="Empty body" />
-				<set-variable value="204" doc:name="httpStatus = 204" variableName="httpStatus" />
+				<set-variable value="#[204]" doc:name="httpStatus = 204" variableName="httpStatus" />
 				<logger level="INFO" doc:name="Log request finished" message="Finished DELETE CASE request successfully" />
 			</when>
 			<otherwise>

@@ -17,7 +17,7 @@ http://www.mulesoft.org/schema/mule/tracing http://www.mulesoft.org/schema/mule/
 	<flow name="checkLiveness" doc:name="Check Liveness" doc:description="Returns status OK while the API process is running; checks no downstream system.">
 		<tracing:set-logging-variable doc:name="flowName" variableName="flowName" value="#[flow.name]" />
 		<set-payload value='#[%dw 2.0&#10;output application/json&#10;---&#10;{&#10;    "status": "OK",&#10;    "apiName": p("api.name") default "",&#10;    "apiVersion": p("api.version") default "",&#10;    "build": p("api.build") default "",&#10;    "runtime": p("api.runtime") default "",&#10;    "timeStamp": now()&#10;}]' doc:name="Status OK" />
-		<set-variable value="200" doc:name="httpStatus = 200" variableName="httpStatus" />
+		<set-variable value="#[200]" doc:name="httpStatus = 200" variableName="httpStatus" />
 	</flow>
 
 	<!-- GET /ready — readiness: probes the CRM; 503 when the aggregate is OFFLINE. -->

@@ -5,7 +5,7 @@
 	<parent>
 		<groupId>98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2</groupId>
 		<artifactId>ecommerce-parent-pom</artifactId>
-		<version>1.0.6</version>
+		<version>1.0.8</version>
 	</parent>
 
 	<groupId>98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2</groupId>
@@ -47,6 +47,14 @@
 						</formats>
 					</coverage>
 					<runtimeVersion>${app.runtime}</runtimeVersion>
+					<!-- Forward secure.key into the MUnit runtime so the
+					     secure-properties config can decrypt the ![...] creds
+					     at app startup. Value comes from -Dsecure.key (the
+					     SECURE_KEY secret in CI); a bare -D on Maven does not
+					     propagate to MUnit's separate runtime process. -->
+					<systemPropertyVariables>
+						<secure.key>${secure.key}</secure.key>
+					</systemPropertyVariables>
 				</configuration>
 			</plugin>
 		</plugins>

@@ -2,6 +2,7 @@ target/
 temp/
 .mule/
 .tooling/
+.maven/
 *.tooling*
 .classpath
 .project
