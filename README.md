@@ -131,3 +131,5 @@ CI/CD is **not yet configured** for this app. The organization standard is GitHu
 
 - **API contract:** https://github.com/gmansoain/customer-salesforce-api-spec
 - **This app:** https://github.com/gmansoain/customer-salesforce-api
+
+_Preview demo 2026-12-19_
