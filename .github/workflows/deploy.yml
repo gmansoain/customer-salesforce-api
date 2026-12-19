@@ -117,7 +117,10 @@ jobs:
           cores: ${{ vars.CORES }}
           app_env: ${{ vars.APP_ENV }}
           collector_host: ${{ vars.COLLECTOR_HOST }}
-        run: mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml
+        # -Dsecure.key: the deploy lifecycle runs MUnit, which boots the app and must decrypt the
+        # ![...] secure properties (same as pr-validation). CloudHub gets secure.key at runtime via the
+        # parent-pom <secureProperties> (${env.SECURE_KEY}); this flag is for the in-build MUnit phase.
+        run: mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
 
       # ── Functional tests (Postman) against the deployed app — /ready smoke + happy paths ──
       # Runs the APP-LOCAL collection's CloudHub folder. The collection is generated per-app by the
