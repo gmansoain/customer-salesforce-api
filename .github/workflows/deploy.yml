@@ -3,7 +3,8 @@ name: Deploy
 # Manual deploy. `target_env` selects the GitHub Environment (its vars/secrets + approval gate).
 # `mule_runtime` selects the CloudHub 2.0 Mule runtime version (default 4.13.2) — match it to what the
 # target space offers; must be >= mule-artifact.json minMuleVersion.
-# One Maven lifecycle builds + runs MUnit + deploys, so a MUnit failure stops the run before any deploy.
+# Build + MUnit run first (on the BOM runtime), then the deploy; the shell's set -e means a MUnit
+# failure stops the run before any deploy.
 on:
   workflow_dispatch:
     inputs:
@@ -144,15 +145,20 @@ jobs:
           cores: ${{ vars.CORES }}
           app_env: ${{ vars.APP_ENV }}
           collector_host: ${{ vars.COLLECTOR_HOST }}
-          MULE_RUNTIME: ${{ inputs.mule_runtime }}      # workflow input; overrides the BOM's app.runtime for this deploy
-        # -Dsecure.key: the deploy lifecycle runs MUnit, which boots the app and must decrypt the
-        # ![...] secure properties (same as pr-validation). CloudHub gets secure.key at runtime via the
-        # parent-pom <secureProperties> (${env.SECURE_KEY}); this flag is for the in-build MUnit phase.
-        # -Dapp.runtime: the deployed CloudHub runtime (parent-pom <muleVersion>${app.runtime}</muleVersion>),
-        # taken from the workflow input so it can be matched to what the target space offers (default 4.13.2).
-        # Must be >= mule-artifact.json minMuleVersion (4.12.0) or the app won't boot. Also keeps MUnit's
-        # runtimeVersion and the OTel process.runtime.version attribute consistent with the deployed runtime.
-        run: mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"
+          MULE_RUNTIME: ${{ inputs.mule_runtime }}      # workflow input; the runtime to DEPLOY on (see below)
+        # Two invocations, gated by the shell's set -e — a MUnit failure aborts before the deploy runs:
+        #  1) build + MUnit on the BOM runtime (app.runtime). MUnit boots an embedded container of that
+        #     version; newer EE runtimes (e.g. 4.13.x) resolve EE modules (mule-module-cluster-ee ->
+        #     a MuleSoft hazelcast build) from MuleSoft's private EE Nexus, which CI has no credentials
+        #     for (401) — so we test on the stable BOM runtime. -Dsecure.key lets MUnit decrypt the
+        #     ![...] secure properties.
+        #  2) deploy the packaged artifact to CloudHub 2.0 on the selected runtime. The deploy goal only
+        #     uploads the artifact + calls the CH2 API (no embedded container), so -Dapp.runtime here just
+        #     sets the deployed <muleVersion> and never touches the EE repo. Must be >= minMuleVersion
+        #     (4.12.0). CloudHub injects secure.key at runtime via the parent-pom <secureProperties>.
+        run: |
+          mvn clean package -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
+          mvn mule:deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"
 
       # ── Functional tests (Postman) against the deployed app — /ready smoke + happy paths ──
       # Runs the APP-LOCAL collection's CloudHub folder. The collection is generated per-app by the
