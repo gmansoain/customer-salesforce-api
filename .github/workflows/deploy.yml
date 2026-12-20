@@ -48,8 +48,17 @@ jobs:
                     xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
                     xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
             <servers>
+              <!-- Dependency resolution from the Exchange maven facade. -->
               <server>
                 <id>anypoint-exchange-v3</id>
+                <username>~~~Client~~~</username>
+                <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
+              </server>
+              <!-- Publish target: the org-scoped Exchange maven repo declared as the parent-pom's
+                   <distributionManagement> (id `exchange-server`). Same connected-app creds; without a
+                   <server> matching that id, `mvn clean deploy` uploads anonymously and Exchange returns 401. -->
+              <server>
+                <id>exchange-server</id>
                 <username>~~~Client~~~</username>
                 <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
               </server>
