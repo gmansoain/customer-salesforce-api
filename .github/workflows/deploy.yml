@@ -77,27 +77,37 @@ jobs:
           npm install -g anypoint-cli-v4-public >/dev/null 2>&1
           LABEL="${ASSET_ID}-${ANYPOINT_ENV}"
 
-          # 1) Find an existing instance for this asset in the selected environment.
-          #    api:list returns a top-level JSON array of instance objects, each with an integer `id`
-          #    and an `instanceLabel`. Match our label client-side and take the integer id. The
-          #    recursive `.. | objects | .id | numbers` is tolerant of any wrapper shape.
-          LIST_JSON="$(anypoint-cli-v4 api-mgr:api:list --assetId "$ASSET_ID" --output json)"
-          API_ID="$(printf '%s' "$LIST_JSON" | jq -r --arg l "$LABEL" \
-            '[ .. | objects | select(.instanceLabel == $l) | .id | numbers ] | first // empty')"
+          # Resolve our instance's id from api:list — a top-level JSON array of instance objects.
+          # Match the label client-side; `map(tostring)` accepts a numeric or string id.
+          resolve_api_id() {
+            anypoint-cli-v4 api-mgr:api:list --assetId "$ASSET_ID" --output json \
+              | jq -r --arg l "$LABEL" \
+                  '[ .. | objects | select(.instanceLabel == $l) | .id ] | map(tostring) | first // empty'
+          }
 
-          # 2) Create a Mule 4 / CloudHub 2.0 autodiscovery instance (no --withProxy) if missing.
+          # 1) Find an existing instance for this asset+label in the selected environment.
+          API_ID="$(resolve_api_id)"
+
+          # 2) Create a Mule 4 / CloudHub 2.0 autodiscovery instance (no --withProxy) if missing, then
+          #    RE-RESOLVE the id from api:list. We deliberately do NOT parse api:manage's own stdout:
+          #    its --output json shape is not a stable contract (it returned no parseable id in
+          #    testing, though the instance was created), whereas api:list is reliable. The short
+          #    retry covers create -> list propagation.
           if [ -z "$API_ID" ]; then
-            MANAGE_JSON="$(anypoint-cli-v4 api-mgr:api:manage "$ASSET_ID" "$ASSET_VERSION" \
+            anypoint-cli-v4 api-mgr:api:manage "$ASSET_ID" "$ASSET_VERSION" \
               --muleVersion4OrAbove --deploymentType cloudhub2 --type http \
               --apiInstanceLabel "$LABEL" \
               --scheme https --port 443 --path / --responseTimeout 60000 \
-              --endpointUri "$ENDPOINT_URI" \
-              --output json)"
-            API_ID="$(printf '%s' "$MANAGE_JSON" | jq -r '[ .. | objects | .id | numbers ] | first // empty')"
+              --endpointUri "$ENDPOINT_URI" >/dev/null
+            for _ in 1 2 3 4 5; do
+              API_ID="$(resolve_api_id)"
+              [ -n "$API_ID" ] && break
+              sleep 3
+            done
           fi
 
           # Guard: the instance id must be a positive integer — api-mgr policy calls reject a
-          # non-integer (the earlier failure was API_ID="null" -> "environmentApiId must be integer").
+          # non-integer (earlier failures were API_ID="null" and API_ID="" -> policy call rejected).
           case "$API_ID" in ''|*[!0-9]*) echo "::error::Could not resolve an integer API Manager instance id (got '${API_ID:-<empty>}')."; exit 1;; esac
           echo "api_id=$API_ID" >> "$GITHUB_OUTPUT"
           echo "API Manager instance id: $API_ID"
