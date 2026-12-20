@@ -146,22 +146,20 @@ jobs:
           app_env: ${{ vars.APP_ENV }}
           collector_host: ${{ vars.COLLECTOR_HOST }}
           MULE_RUNTIME: ${{ inputs.mule_runtime }}      # workflow input; the runtime to DEPLOY on (see below)
-        # CloudHub 2.0 deploy is a TWO-STEP Maven process — the mule-maven-plugin (extensions=true) owns
-        # the `deploy` phase for mule-application packaging, and -DmuleDeploy switches its target:
+        # CloudHub 2.0 deploy is MuleSoft's mandatory TWO-STEP Maven flow (the mule-maven-plugin,
+        # extensions=true, owns the `deploy` phase for mule-application packaging):
         #  1) `mvn clean deploy` (NO -DmuleDeploy) builds, runs MUnit, and PUBLISHES the app asset to
-        #     Exchange via the parent-pom <distributionManagement>. The CH2 deploy in step 2 resolves the
-        #     artifact by GAV from Exchange, so this publish must happen first. MUnit boots an embedded
-        #     container pinned to ${munit.runtime} in pom.xml — INDEPENDENT of the deploy runtime — so a
-        #     newer deploy runtime never drags MUnit onto MuleSoft's private EE Nexus (401). The shell's
-        #     set -e means a MUnit (or publish) failure aborts here, before any deploy.
-        #  2) `mvn clean deploy -DmuleDeploy` DEPLOYS to CloudHub 2.0: with -DmuleDeploy the plugin's
-        #     deploy goal targets CH2 instead of Exchange (it does NOT re-publish). -Dapp.runtime sets the
+        #     Exchange (exchange-pre-deploy, via the parent-pom <distributionManagement>). Exchange
+        #     rejects re-publishing an existing released version — "An asset already exists with this
+        #     version and published lifecycle state" — so each deploy needs a fresh app <version> in
+        #     pom.xml (auto-increment is a follow-up). MUnit boots an embedded container pinned to
+        #     ${munit.runtime} (pom.xml), INDEPENDENT of the deploy runtime, so a newer deploy runtime
+        #     never drags MUnit onto MuleSoft's private EE Nexus (401). set -e aborts here on failure.
+        #  2) `mvn clean deploy -DmuleDeploy` DEPLOYS to CloudHub 2.0: -DmuleDeploy makes the plugin's
+        #     deploy goal target CH2 (it does NOT re-run exchange-pre-deploy). -Dapp.runtime sets the
         #     deployed <muleVersion> (the workflow input) — must be >= minMuleVersion 4.12.0 and offered
-        #     by the target space. MUnit re-runs on the pinned ${munit.runtime} (still safe). CloudHub
-        #     injects secure.key at runtime via the parent-pom <secureProperties>; -Dsecure.key lets the
-        #     build/MUnit decrypt the ![...] values locally.
-        # NOTE: Exchange rejects re-publishing an existing release version, so a repeat dispatch of the
-        # same app <version> fails at step 1 — bump the app version (or switch to -SNAPSHOT) to redeploy.
+        #     by the target space. CloudHub injects secure.key at runtime via the parent-pom
+        #     <secureProperties>; -Dsecure.key lets the build/MUnit decrypt the ![...] values.
         run: |
           mvn clean deploy -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
           mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"

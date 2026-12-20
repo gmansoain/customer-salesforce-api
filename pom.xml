@@ -10,7 +10,7 @@
 
 	<groupId>98b7f48b-6753-4ba8-bcf3-7c0fb76bb6f2</groupId>
 	<artifactId>customer-salesforce-api</artifactId>
-	<version>1.0.0</version>
+	<version>1.0.1</version>
 	<packaging>mule-application</packaging>
 
 	<name>customer-salesforce-api</name>
