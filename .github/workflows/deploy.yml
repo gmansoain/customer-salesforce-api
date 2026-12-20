@@ -1,6 +1,8 @@
 name: Deploy
 
 # Manual deploy. `target_env` selects the GitHub Environment (its vars/secrets + approval gate).
+# `mule_runtime` selects the CloudHub 2.0 Mule runtime version (default 4.13.2) — match it to what the
+# target space offers; must be >= mule-artifact.json minMuleVersion.
 # One Maven lifecycle builds + runs MUnit + deploys, so a MUnit failure stops the run before any deploy.
 on:
   workflow_dispatch:
@@ -12,6 +14,11 @@ on:
           - Sandbox
           - Production
         required: true
+      mule_runtime:
+        description: Mule runtime version for the CloudHub 2.0 deploy (must be >= minMuleVersion 4.12.0 and offered by the target space)
+        type: string
+        default: "4.13.2"
+        required: false
 
 jobs:
   deploy:
@@ -137,10 +144,15 @@ jobs:
           cores: ${{ vars.CORES }}
           app_env: ${{ vars.APP_ENV }}
           collector_host: ${{ vars.COLLECTOR_HOST }}
+          MULE_RUNTIME: ${{ inputs.mule_runtime }}      # workflow input; overrides the BOM's app.runtime for this deploy
         # -Dsecure.key: the deploy lifecycle runs MUnit, which boots the app and must decrypt the
         # ![...] secure properties (same as pr-validation). CloudHub gets secure.key at runtime via the
         # parent-pom <secureProperties> (${env.SECURE_KEY}); this flag is for the in-build MUnit phase.
-        run: mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
+        # -Dapp.runtime: the deployed CloudHub runtime (parent-pom <muleVersion>${app.runtime}</muleVersion>),
+        # taken from the workflow input so it can be matched to what the target space offers (default 4.13.2).
+        # Must be >= mule-artifact.json minMuleVersion (4.12.0) or the app won't boot. Also keeps MUnit's
+        # runtimeVersion and the OTel process.runtime.version attribute consistent with the deployed runtime.
+        run: mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"
 
       # ── Functional tests (Postman) against the deployed app — /ready smoke + happy paths ──
       # Runs the APP-LOCAL collection's CloudHub folder. The collection is generated per-app by the
