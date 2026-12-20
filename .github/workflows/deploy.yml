@@ -70,6 +70,7 @@ jobs:
           ASSET_VERSION: ${{ vars.API_ASSET_VERSION }}          # CONFIRM: Exchange-published spec asset version (e.g. 1.0.0)
           ENDPOINT_URI: "https://placeholder.invalid"           # CONFIRM: basic-endpoint implementation URI
           POLICY_ID: client-id-enforcement
+          POLICY_VERSION: "1.3.4"                               # client-id-enforcement template version (from `anypoint-cli-v4 api-mgr:policy:list -m`)
           POLICY_CONFIG: "{\"credentialsOriginHasHttpBasicAuthenticationHeader\":\"customExpression\",\"clientIdExpression\":\"#[attributes.headers['client_id']]\",\"clientSecretExpression\":\"#[attributes.headers['client_secret']]\"}"
         run: |
           set -euo pipefail
@@ -102,10 +103,13 @@ jobs:
           echo "API Manager instance id: $API_ID"
 
           # 3) Apply the mandatory policy (Client-ID Enforcement) if not already present.
-          #    --policyVersion omitted → latest; --groupId omitted → MuleSoft group id.
+          #    Mule 4 requires --policyVersion (the policy template asset version); --groupId defaults
+          #    to the MuleSoft group id. The idempotency check matches the policy name anywhere in the
+          #    applied-policy JSON so a re-run doesn't double-apply it.
           if ! anypoint-cli-v4 api-mgr:policy:list "$API_ID" --output json \
-               | jq -e --arg p "$POLICY_ID" '[ .. | objects | .assetId? ] | any(. == $p)' >/dev/null 2>&1; then
-            anypoint-cli-v4 api-mgr:policy:apply "$API_ID" "$POLICY_ID" --config "$POLICY_CONFIG"
+               | jq -e --arg p "$POLICY_ID" '[ .. | strings ] | any(. == $p)' >/dev/null 2>&1; then
+            anypoint-cli-v4 api-mgr:policy:apply "$API_ID" "$POLICY_ID" \
+              --policyVersion "$POLICY_VERSION" --config "$POLICY_CONFIG"
           fi
 
       - name: Build + MUnit + deploy to CloudHub 2.0
