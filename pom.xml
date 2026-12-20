@@ -21,6 +21,14 @@
 		<api.version>v1</api.version>
 		<api.layer>system</api.layer>
 		<munit.version>3.7.3</munit.version>
+		<!-- MUnit boots an embedded Mule container of this version. Pinned to the BOM
+		     runtime and kept INDEPENDENT of app.runtime on purpose: the deploy workflow
+		     overrides -Dapp.runtime to set the CloudHub muleVersion (e.g. 4.13.2), but
+		     newer EE runtimes resolve EE modules (mule-module-cluster-ee -> a MuleSoft
+		     hazelcast build) from MuleSoft's private EE Nexus, which CI has no credentials
+		     for (401). So tests always run on this stable runtime regardless of the deploy
+		     runtime input. Keep this in sync with ecommerce-bom's app.runtime. -->
+		<munit.runtime>4.12.2</munit.runtime>
 	</properties>
 
 	<build>
@@ -46,7 +54,7 @@
 							<format>console</format>
 						</formats>
 					</coverage>
-					<runtimeVersion>${app.runtime}</runtimeVersion>
+					<runtimeVersion>${munit.runtime}</runtimeVersion>
 					<!-- Forward secure.key into the MUnit runtime so the
 					     secure-properties config can decrypt the ![...] creds
 					     at app startup. Value comes from -Dsecure.key (the

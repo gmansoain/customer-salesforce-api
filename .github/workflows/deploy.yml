@@ -130,7 +130,7 @@ jobs:
               --policyVersion "$POLICY_VERSION" --config "$POLICY_CONFIG"
           fi
 
-      - name: Build + MUnit + deploy to CloudHub 2.0
+      - name: Publish to Exchange + deploy to CloudHub 2.0
         env:
           MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
           MULE_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
@@ -146,19 +146,25 @@ jobs:
           app_env: ${{ vars.APP_ENV }}
           collector_host: ${{ vars.COLLECTOR_HOST }}
           MULE_RUNTIME: ${{ inputs.mule_runtime }}      # workflow input; the runtime to DEPLOY on (see below)
-        # Two invocations, gated by the shell's set -e — a MUnit failure aborts before the deploy runs:
-        #  1) build + MUnit on the BOM runtime (app.runtime). MUnit boots an embedded container of that
-        #     version; newer EE runtimes (e.g. 4.13.x) resolve EE modules (mule-module-cluster-ee ->
-        #     a MuleSoft hazelcast build) from MuleSoft's private EE Nexus, which CI has no credentials
-        #     for (401) — so we test on the stable BOM runtime. -Dsecure.key lets MUnit decrypt the
-        #     ![...] secure properties.
-        #  2) deploy the packaged artifact to CloudHub 2.0 on the selected runtime. The deploy goal only
-        #     uploads the artifact + calls the CH2 API (no embedded container), so -Dapp.runtime here just
-        #     sets the deployed <muleVersion> and never touches the EE repo. Must be >= minMuleVersion
-        #     (4.12.0). CloudHub injects secure.key at runtime via the parent-pom <secureProperties>.
+        # CloudHub 2.0 deploy is a TWO-STEP Maven process — the mule-maven-plugin (extensions=true) owns
+        # the `deploy` phase for mule-application packaging, and -DmuleDeploy switches its target:
+        #  1) `mvn clean deploy` (NO -DmuleDeploy) builds, runs MUnit, and PUBLISHES the app asset to
+        #     Exchange via the parent-pom <distributionManagement>. The CH2 deploy in step 2 resolves the
+        #     artifact by GAV from Exchange, so this publish must happen first. MUnit boots an embedded
+        #     container pinned to ${munit.runtime} in pom.xml — INDEPENDENT of the deploy runtime — so a
+        #     newer deploy runtime never drags MUnit onto MuleSoft's private EE Nexus (401). The shell's
+        #     set -e means a MUnit (or publish) failure aborts here, before any deploy.
+        #  2) `mvn clean deploy -DmuleDeploy` DEPLOYS to CloudHub 2.0: with -DmuleDeploy the plugin's
+        #     deploy goal targets CH2 instead of Exchange (it does NOT re-publish). -Dapp.runtime sets the
+        #     deployed <muleVersion> (the workflow input) — must be >= minMuleVersion 4.12.0 and offered
+        #     by the target space. MUnit re-runs on the pinned ${munit.runtime} (still safe). CloudHub
+        #     injects secure.key at runtime via the parent-pom <secureProperties>; -Dsecure.key lets the
+        #     build/MUnit decrypt the ![...] values locally.
+        # NOTE: Exchange rejects re-publishing an existing release version, so a repeat dispatch of the
+        # same app <version> fails at step 1 — bump the app version (or switch to -SNAPSHOT) to redeploy.
         run: |
-          mvn clean package -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
-          mvn mule:deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"
+          mvn clean deploy -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
+          mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"
 
       # ── Functional tests (Postman) against the deployed app — /ready smoke + happy paths ──
       # Runs the APP-LOCAL collection's CloudHub folder. The collection is generated per-app by the
