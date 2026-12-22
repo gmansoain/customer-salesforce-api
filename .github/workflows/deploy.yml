@@ -102,12 +102,79 @@ jobs:
           echo "$SF_KEYSTORE_B64" | base64 -d > src/main/resources/salesforce-jwt.jks
           echo "Keystore provisioned ($(wc -c < src/main/resources/salesforce-jwt.jks) bytes) into src/main/resources/."
 
-      # ── API Manager step TEMPORARILY REMOVED (2026-12-22) ──
-      # Isolating API Manager to prove the end-to-end CI → Exchange → CloudHub 2.0 flow works on its
-      # own. Autodiscovery is also commented out in src/main/mule/global.xml, so the deployed app does
-      # NOT bind to an API Manager instance and NO gateway policy is enforced. Restore this step (and
-      # uncomment autodiscovery) once the no-APIM deploy is green. The original step is preserved in
-      # git history.
+      # ── Ensure the API Manager instance + mandatory policy; compute api.id ──
+      # customer-salesforce-api is a SYSTEM API → mandatory policy = Client-ID Enforcement.
+      # Finds the instance for this asset in the target env; creates a Mule 4 / CloudHub 2.0
+      # autodiscovery instance (no --withProxy) if missing; applies the policy if absent; exports
+      # api_id for the deploy step below (consumed as ${env.api_id} in the parent-pom block).
+      #
+      # OUTWARD-FACING — runs only on a real dispatch (anypoint-cli-v4 can't run in the dev
+      # sandbox, so this is authored, not tenant-verified). The connected app behind
+      # ANYPOINT_CLIENT_ID/SECRET must hold API Manager scopes (Manage APIs + Manage Policies).
+      # Values tagged CONFIRM are tenant facts to verify before the first real dispatch.
+      - name: Ensure API Manager instance + policy
+        id: apim
+        env:
+          ANYPOINT_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
+          ANYPOINT_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
+          ANYPOINT_ORG: ${{ secrets.MULE_BG_ID }}
+          ANYPOINT_ENV: ${{ vars.ENVIRONMENT }}
+          ASSET_ID: ${{ github.event.repository.name }}         # = customer-salesforce-api
+          ASSET_VERSION: ${{ vars.API_ASSET_VERSION }}          # CONFIRM: Exchange-published spec asset version (e.g. 1.0.0)
+          ENDPOINT_URI: "https://placeholder.invalid"           # CONFIRM: basic-endpoint implementation URI
+          POLICY_ID: client-id-enforcement
+          POLICY_VERSION: "1.3.4"                               # client-id-enforcement template version (from `anypoint-cli-v4 api-mgr:policy:list -m`)
+          POLICY_CONFIG: "{\"credentialsOriginHasHttpBasicAuthenticationHeader\":\"customExpression\",\"clientIdExpression\":\"#[attributes.headers['client_id']]\",\"clientSecretExpression\":\"#[attributes.headers['client_secret']]\"}"
+        run: |
+          set -euo pipefail
+          npm install -g anypoint-cli-v4-public >/dev/null 2>&1
+          LABEL="${ASSET_ID}-${ANYPOINT_ENV}"
+
+          # Resolve our instance's id from api:list — a top-level JSON array of instance objects.
+          # Match the label client-side; `map(tostring)` accepts a numeric or string id.
+          resolve_api_id() {
+            anypoint-cli-v4 api-mgr:api:list --assetId "$ASSET_ID" --output json \
+              | jq -r --arg l "$LABEL" \
+                  '[ .. | objects | select(.instanceLabel == $l) | .id ] | map(tostring) | first // empty'
+          }
+
+          # 1) Find an existing instance for this asset+label in the selected environment.
+          API_ID="$(resolve_api_id)"
+
+          # 2) Create a Mule 4 / CloudHub 2.0 autodiscovery instance (no --withProxy) if missing, then
+          #    RE-RESOLVE the id from api:list. We deliberately do NOT parse api:manage's own stdout:
+          #    its --output json shape is not a stable contract (it returned no parseable id in
+          #    testing, though the instance was created), whereas api:list is reliable. The short
+          #    retry covers create -> list propagation.
+          if [ -z "$API_ID" ]; then
+            anypoint-cli-v4 api-mgr:api:manage "$ASSET_ID" "$ASSET_VERSION" \
+              --muleVersion4OrAbove --deploymentType cloudhub2 --type http \
+              --apiInstanceLabel "$LABEL" \
+              --scheme https --port 443 --path / --responseTimeout 60000 \
+              --endpointUri "$ENDPOINT_URI" >/dev/null
+            for _ in 1 2 3 4 5; do
+              API_ID="$(resolve_api_id)"
+              [ -n "$API_ID" ] && break
+              sleep 3
+            done
+          fi
+
+          # Guard: the instance id must be a positive integer — api-mgr policy calls reject a
+          # non-integer (earlier failures were API_ID="null" and API_ID="" -> policy call rejected).
+          case "$API_ID" in ''|*[!0-9]*) echo "::error::Could not resolve an integer API Manager instance id (got '${API_ID:-<empty>}')."; exit 1;; esac
+          echo "api_id=$API_ID" >> "$GITHUB_OUTPUT"
+          echo "API Manager instance id: $API_ID"
+
+          # 3) Apply the mandatory policy (Client-ID Enforcement) if not already present.
+          #    Mule 4 requires --policyVersion (the policy template asset version); --groupId defaults
+          #    to the MuleSoft group id. The idempotency check matches the policy name anywhere in the
+          #    applied-policy JSON so a re-run doesn't double-apply it.
+          if ! anypoint-cli-v4 api-mgr:policy:list "$API_ID" --output json \
+               | jq -e --arg p "$POLICY_ID" '[ .. | strings ] | any(. == $p)' >/dev/null 2>&1; then
+            anypoint-cli-v4 api-mgr:policy:apply "$API_ID" "$POLICY_ID" \
+              --policyVersion "$POLICY_VERSION" --config "$POLICY_CONFIG"
+          fi
+
       - name: Publish to Exchange + deploy to CloudHub 2.0
         env:
           MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
@@ -118,7 +185,7 @@ jobs:
           client_secret: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_SECRET }}
           environment: ${{ vars.ENVIRONMENT }}
           target: ${{ vars.TARGET }}
-          api_id: ""   # TEST: API Manager step removed; autodiscovery commented out in global.xml, so the app never reads api.id
+          api_id: ${{ steps.apim.outputs.api_id }}   # from the "Ensure API Manager instance + policy" step above
           replicas: ${{ inputs.replicas || vars.REPLICAS }}      # dispatch input overrides the REPLICAS repo var
           cores: ${{ inputs.cores || vars.CORES }}               # dispatch input overrides the CORES repo var
           app_env: ${{ vars.APP_ENV }}
