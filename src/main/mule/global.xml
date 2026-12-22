@@ -72,6 +72,11 @@ http://www.mulesoft.org/schema/mule/secure-properties http://www.mulesoft.org/sc
 	<!-- Binds this app to its API Manager instance for the gateway policy
 	     (Client ID Enforcement). The app forwards client_id/client_secret and
 	     the correlation header downstream; it does not implement the policy. -->
-	<api-gateway:autodiscovery apiId="${api.id}" ignoreBasePath="true" doc:name="API Autodiscovery" doc:id="f1fa6338-3d2b-46c2-83f8-bc8f44a0f30b" flowRef="api-main" />
+	<!-- TEMPORARILY DISABLED (2026-12-22) for the no-API-Manager deploy test. With this commented
+	     out the app does NOT register with API Manager at startup and NO gateway policy is enforced,
+	     which lets us prove the CI → Exchange → CloudHub 2.0 flow works on its own. ${api.id} is still
+	     defined (properties-*.yaml) so nothing else is affected. Re-enable once the deploy is green.
+	<api-gateway:autodiscovery apiId="${api.id}" ignoreBasePath="true" doc:name="API Autodiscovery" doc:id="b8035372-4b15-4b31-86bf-cb8d48bb56ac" flowRef="api-main" />
+	-->
 
 </mule>
