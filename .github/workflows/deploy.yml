@@ -20,6 +20,21 @@ on:
         type: string
         default: "4.13.2"
         required: false
+      cores:
+        description: Replica size in vCores (e.g. 0.1, 0.2, 0.5). Blank = use the CORES repo var.
+        type: string
+        required: false
+        default: ""
+      replicas:
+        description: Number of CloudHub 2.0 replicas. Blank = use the REPLICAS repo var.
+        type: string
+        required: false
+        default: ""
+      collector_host:
+        description: OpenTelemetry collector host for the OTel exporter. Blank = use the COLLECTOR_HOST env var.
+        type: string
+        required: false
+        default: ""
 
 jobs:
   deploy:
@@ -104,10 +119,10 @@ jobs:
           environment: ${{ vars.ENVIRONMENT }}
           target: ${{ vars.TARGET }}
           api_id: ""   # TEST: API Manager step removed; autodiscovery commented out in global.xml, so the app never reads api.id
-          replicas: ${{ vars.REPLICAS }}
-          cores: ${{ vars.CORES }}
+          replicas: ${{ inputs.replicas || vars.REPLICAS }}      # dispatch input overrides the REPLICAS repo var
+          cores: ${{ inputs.cores || vars.CORES }}               # dispatch input overrides the CORES repo var
           app_env: ${{ vars.APP_ENV }}
-          collector_host: ${{ vars.COLLECTOR_HOST }}
+          collector_host: ${{ inputs.collector_host || vars.COLLECTOR_HOST }}   # dispatch input overrides the COLLECTOR_HOST env var
           MULE_RUNTIME: ${{ inputs.mule_runtime }}      # workflow input; the runtime to DEPLOY on (see below)
         # CloudHub 2.0 deploy is MuleSoft's mandatory TWO-STEP Maven flow (the mule-maven-plugin,
         # extensions=true, owns the `deploy` phase for mule-application packaging):
