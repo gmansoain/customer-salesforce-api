@@ -66,6 +66,27 @@ jobs:
           </settings>
           EOF
 
+      # ── Provision the Salesforce JWT keystore onto the app classpath ──
+      # salesforce-jwt.jks is git-ignored (.gitignore: *.jks) because it holds the connected-app
+      # private key, so it is NOT in the CI checkout. CloudHub 2.0 has no runtime filesystem to drop it
+      # onto, and the Salesforce connector loads keyStore="salesforce-jwt.jks" from the CLASSPATH — so
+      # the file must be bundled into the app jar at build time, or the app crashes on boot (exit 1,
+      # CrashLoopBackOff) failing to initialize Salesforce_Config. Decode it from a base64 secret into
+      # src/main/resources/ before mvn packages the jar. Never commit the raw key.
+      # Create the secret once (from the app repo root, reads your local keystore):
+      #   base64 -i src/main/resources/salesforce-jwt.jks | gh secret set SF_KEYSTORE_B64 --repo gmansoain/customer-salesforce-api
+      - name: Provision Salesforce JWT keystore
+        env:
+          SF_KEYSTORE_B64: ${{ secrets.SF_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SF_KEYSTORE_B64:-}" ]; then
+            echo "::error::SF_KEYSTORE_B64 secret is not set — the app cannot load its Salesforce keystore at runtime."
+            exit 1
+          fi
+          echo "$SF_KEYSTORE_B64" | base64 -d > src/main/resources/salesforce-jwt.jks
+          echo "Keystore provisioned ($(wc -c < src/main/resources/salesforce-jwt.jks) bytes) into src/main/resources/."
+
       # ── API Manager step TEMPORARILY REMOVED (2026-12-22) ──
       # Isolating API Manager to prove the end-to-end CI → Exchange → CloudHub 2.0 flow works on its
       # own. Autodiscovery is also commented out in src/main/mule/global.xml, so the deployed app does
