@@ -124,7 +124,12 @@ jobs:
         #     by the target space. CloudHub injects secure.key at runtime via the parent-pom
         #     <secureProperties>; -Dsecure.key lets the build/MUnit decrypt the ![...] values.
         run: |
-          mvn clean deploy -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
+          # STEP 1 (Exchange publish) TEMPORARILY SKIPPED (2026-12-22) during the replica-size / runtime
+          # debug loop: the artifact is unchanged (only the deploy-time CORES/replica size differs), so
+          # re-publishing would burn an Exchange version each attempt for no artifact change. Step 2
+          # rebuilds the jar locally (incl. MUnit) and deploys it straight to CloudHub 2.0 — no publish.
+          # RESTORE the two-step publish line below once the deploy is green.
+          # mvn clean deploy -B -s .maven/settings.xml -Dsecure.key="$SECURE_KEY"
           mvn clean deploy -B -DmuleDeploy -s .maven/settings.xml -Dsecure.key="$SECURE_KEY" -Dapp.runtime="$MULE_RUNTIME"
 
       # ── Functional tests (Postman) against the deployed app — /ready smoke + happy paths ──
