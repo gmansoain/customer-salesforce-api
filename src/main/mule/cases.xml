@@ -91,9 +91,23 @@ output application/java
 		<tracing:set-logging-variable doc:name="flowName" variableName="flowName" value="#[flow.name]" />
 		<logger level="INFO" doc:name="Log request received" message="Received GET CASE BY ID request" />
 		<set-variable doc:name="soql" variableName="soql" value="#[%dw 2.0&#10;import dwl::caseMappings&#10;output application/java&#10;---&#10;'SELECT ' ++ caseMappings::CASE_FIELDS ++ ' FROM Case WHERE Id = \'' ++ caseMappings::soqlEscape(vars.caseId) ++ '\'']" />
-		<salesforce:query config-ref="Salesforce_Config" doc:name="Query Case By Id">
-			<salesforce:salesforce-query><![CDATA[#[vars.soql]]]></salesforce:salesforce-query>
-		</salesforce:query>
+		<try doc:name="Query Case By Id (translate not-found)" doc:description="Runs the by-id lookup and turns a Salesforce 'this id does not resolve to a record' fault into an empty result, so the not-found check below raises APP:NOT_FOUND (404) — the same outcome PATCH/DELETE give. Genuine connectivity/timeout/unavailable faults are not caught here and still surface as dependency failures (503).">
+			<salesforce:query config-ref="Salesforce_Config" doc:name="Query Case By Id">
+				<salesforce:salesforce-query><![CDATA[#[vars.soql]]]></salesforce:salesforce-query>
+			</salesforce:query>
+			<error-handler>
+				<on-error-continue type="SALESFORCE:NOT_FOUND, SALESFORCE:INVALID_RESPONSE" logException="false" doc:name="Unresolved Case id =&gt; empty result" doc:description="A by-id SOQL lookup that Salesforce rejects for the id itself (not-found / invalid-response) means no such Case; yield an empty list so the flow raises APP:NOT_FOUND. The raise-error stays outside this handler so it reaches the global handler.">
+					<ee:transform doc:name="Empty result">
+						<ee:message>
+							<ee:set-payload><![CDATA[%dw 2.0
+output application/java
+---
+[]]]></ee:set-payload>
+						</ee:message>
+					</ee:transform>
+				</on-error-continue>
+			</error-handler>
+		</try>
 		<choice doc:name="Case found?">
 			<when expression="#[sizeOf(payload default []) &gt; 0]">
 				<ee:transform doc:name="Map to canonical Case">
