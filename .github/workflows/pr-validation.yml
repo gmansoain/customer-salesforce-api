@@ -38,26 +38,9 @@ jobs:
           path: ~/.m2/repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-maven-
-      - name: Write Maven settings (Exchange auth)
-        env:
-          MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
-          MULE_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
-        run: |
-          mkdir -p .maven
-          cat > .maven/settings.xml <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
-            <servers>
-              <server>
-                <id>anypoint-exchange-v3</id>
-                <username>~~~Client~~~</username>
-                <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
-              </server>
-            </servers>
-          </settings>
-          EOF
+      # Exchange auth comes from the COMMITTED .maven/settings.xml (server id anypoint-exchange-v3,
+      # references-only); mvn below passes it with -s .maven/settings.xml. MULE_CLIENT_ID/SECRET are
+      # set on the Build step's env: so Maven resolves the ${env.*} references at runtime.
       - name: Build + MUnit
         env:
           MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
