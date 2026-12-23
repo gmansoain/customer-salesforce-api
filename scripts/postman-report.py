@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Build a self-contained HTML report from a Postman CLI JSON run export (newman-format).
+"""Build a self-contained HTML report from a Postman CLI JSON run export.
 
 Usage:
   postman-report.py --input run.json --output report.html \
     --app customer-salesforce-api --env Sandbox --folder "CUSTOMER SALESFORCE API" \
-    --run-url https://github.com/... --result 0
+    --run-url https://github.com/... --redacted-out report/run.json --result 0
 
 Design notes:
 - The report is BEST-EFFORT: if run.json is missing or unparseable, it still emits a minimal page
@@ -75,70 +75,108 @@ def url_path(url):
 
 
 def parse_run(data):
-    """Extract summary + per-request rows + failures from a newman-format run export."""
+    """Extract summary + per-request rows + failures from a Postman CLI json-reporter export.
+
+    Schema (Postman CLI `--reporters json`): data["run"] = {meta, summary, executions, runError}.
+    - run.summary.executedRequests.{executed,errors}
+    - run.summary.tests.{executed,failed,passed,skipped}   (assertions)
+    - run.meta.duration (ms)
+    - executions[].requestExecuted.{name,method,url}
+    - executions[].response.{code,status,responseTime}
+    - executions[].tests[]   = {name, status: "passed"|"failed", error?:{test,message}}
+    - executions[].errors[]  = transport-level errors (request produced no HTTP response)
+    """
     run = data.get("run", data) if isinstance(data, dict) else {}
-    stats = run.get("stats", {}) or {}
+    summary = run.get("summary", {}) or {}
 
-    def stat(group):
-        g = stats.get(group, {}) or {}
-        total = int(g.get("total", 0) or 0)
-        failed = int(g.get("failed", 0) or 0)
-        pending = int(g.get("pending", 0) or 0)
-        return total, failed, pending
+    def grp(name):
+        return summary.get(name, {}) or {}
 
-    req_total, req_failed, req_pending = stat("requests")
-    asrt_total, asrt_failed, asrt_pending = stat("assertions")
+    req_total = int(grp("executedRequests").get("executed", 0) or 0)
+    tests = grp("tests")
+    asrt_total = int(tests.get("executed", 0) or 0)
+    asrt_failed = int(tests.get("failed", 0) or 0)
+    asrt_pending = int(tests.get("skipped", 0) or 0)
 
     executions = run.get("executions", []) or []
     rows = []
+    failures = []
+    req_failed = 0
     for ex in executions:
-        item = ex.get("item", {}) or {}
-        request = ex.get("request", {}) or {}
-        response = ex.get("response", {}) or {}
-        asserts = ex.get("assertions", []) or []
-        a_total = len(asserts)
-        a_failed = sum(1 for a in asserts if a.get("error"))
+        rq = ex.get("requestExecuted", {}) or {}
+        resp = ex.get("response", {}) or {}
+        tcases = ex.get("tests", []) or []
+        terrors = ex.get("errors", []) or []
+        name = rq.get("name") or "(unnamed)"
+        a_total = len(tcases)
+        a_failed = sum(1 for t in tcases if t.get("status") == "failed" or t.get("error"))
+        if a_failed or terrors:
+            req_failed += 1
         rows.append({
-            "name": item.get("name", "(unnamed)"),
-            "method": request.get("method", ""),
-            "path": url_path(request.get("url")),
-            "code": response.get("code", ""),
-            "status": response.get("status", ""),
-            "time": response.get("responseTime", ""),
+            "name": name,
+            "method": rq.get("method", ""),
+            "path": url_path(rq.get("url")),
+            "code": resp.get("code", ""),
+            "status": resp.get("status", ""),
+            "time": resp.get("responseTime", ""),
             "a_total": a_total,
             "a_failed": a_failed,
         })
+        for t in tcases:
+            if t.get("status") == "failed" or t.get("error"):
+                err = t.get("error", {}) or {}
+                failures.append({
+                    "name": name,
+                    "assertion": t.get("name") or err.get("test", ""),
+                    "message": err.get("message", ""),
+                })
+        for e in terrors:
+            msg = e.get("message") if isinstance(e, dict) else str(e)
+            failures.append({
+                "name": name,
+                "assertion": "(request error)",
+                "message": msg or "request could not be executed",
+            })
 
-    # Fallbacks when stats are absent but executions are present.
-    if req_total == 0 and rows:
-        req_total = len(rows)
-        req_failed = sum(1 for r in rows if r["a_failed"] > 0)
+    # Fall back to execution-derived counts if the summary block was absent.
     if asrt_total == 0 and rows:
         asrt_total = sum(r["a_total"] for r in rows)
         asrt_failed = sum(r["a_failed"] for r in rows)
+    if req_total == 0 and rows:
+        req_total = len(rows)
 
-    failures = []
-    for f in run.get("failures", []) or []:
-        err = f.get("error", {}) or {}
-        src = f.get("source", {}) or {}
-        failures.append({
-            "name": src.get("name", "(unknown request)"),
-            "assertion": err.get("test") or err.get("name", ""),
-            "message": err.get("message", ""),
-        })
-
-    timings = run.get("timings", {}) or {}
-    duration_ms = None
+    duration_ms = (run.get("meta", {}) or {}).get("duration")
     try:
-        duration_ms = int(timings.get("completed", 0)) - int(timings.get("started", 0))
+        duration_ms = int(duration_ms) if duration_ms is not None else None
     except (TypeError, ValueError):
         duration_ms = None
 
     return {
-        "req_total": req_total, "req_failed": req_failed, "req_pending": req_pending,
+        "req_total": req_total, "req_failed": req_failed, "req_pending": 0,
         "asrt_total": asrt_total, "asrt_failed": asrt_failed, "asrt_pending": asrt_pending,
         "rows": rows, "failures": failures, "duration_ms": duration_ms,
     }
+
+
+def redact_run(data):
+    """Strip every secret-bearing field from a run export so it is safe to ship as an artifact.
+
+    The raw Postman CLI export embeds request headers (client_id / client_secret), request and
+    response bodies and cookies in cleartext. Remove them in place, keeping only non-sensitive
+    structure (names, URLs, methods, status codes, timings, assertion results)."""
+    run = data.get("run", data) if isinstance(data, dict) else {}
+    for key in ("environment", "globals"):
+        run.pop(key, None)
+    for ex in run.get("executions", []) or []:
+        rq = ex.get("requestExecuted")
+        if isinstance(rq, dict):
+            rq.pop("headers", None)
+            rq.pop("body", None)
+        resp = ex.get("response")
+        if isinstance(resp, dict):
+            for k in ("headers", "stream", "body", "cookies"):
+                resp.pop(k, None)
+    return data
 
 
 def render(summary, meta):
@@ -219,9 +257,11 @@ def main():
     ap.add_argument("--env", default="")
     ap.add_argument("--folder", default="")
     ap.add_argument("--run-url", default="")
+    ap.add_argument("--redacted-out", default="")
     ap.add_argument("--result", default="1")
     args = ap.parse_args()
 
+    data = None
     summary = None
     try:
         with open(args.input, "r", encoding="utf-8") as fh:
@@ -238,6 +278,16 @@ def main():
     with open(args.output, "w", encoding="utf-8") as fh:
         fh.write(out)
     print(f"Wrote {args.output} ({len(out)} bytes)")
+
+    # Ship a redacted copy of the run export (secrets stripped) for programmatic inspection.
+    # The raw run.json carries cleartext client_id/client_secret in request headers — never upload it.
+    if args.redacted_out and data is not None:
+        try:
+            with open(args.redacted_out, "w", encoding="utf-8") as fh:
+                json.dump(redact_run(data), fh, indent=1)
+            print(f"Wrote redacted {args.redacted_out}")
+        except OSError as e:
+            print(f"::warning::Could not write {args.redacted_out}: {e}", file=sys.stderr)
 
 
 if __name__ == "__main__":
