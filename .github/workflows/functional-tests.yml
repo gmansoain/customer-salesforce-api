@@ -68,8 +68,11 @@ jobs:
       - name: Build CI environment
         env:
           APP_HOSTNAME: ${{ inputs.hostname || vars.APP_HOSTNAME }}
-          POSTMAN_CLIENT_ID: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_ID }}
-          POSTMAN_CLIENT_SECRET: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_SECRET }}
+          # API-consumer client application creds (Client-ID Enforcement) — NOT the platform
+          # connected-app (ANYPOINT_PLATFORM_*). Env-scoped: each environment has its own API
+          # instance and its own registered consumer. Distinct from POSTMAN_API_KEY (the login key).
+          POSTMAN_CLIENT_ID: ${{ secrets.POSTMAN_CLIENT_ID }}
+          POSTMAN_CLIENT_SECRET: ${{ secrets.POSTMAN_CLIENT_SECRET }}
         run: |
           set -euo pipefail
           if [ -z "${APP_HOSTNAME:-}" ]; then
@@ -125,16 +128,17 @@ jobs:
             --output "report/${APP_NAME}-test-report.html" \
             --app "$APP_NAME" --env "$TARGET_ENV" --folder "${FOLDER:-(entire collection)}" \
             --run-url "$RUN_URL" \
+            --redacted-out "report/run.json" \
             --result "${RESULT:-1}"
 
+      # Upload only report/ — it holds the HTML and the REDACTED run.json. The raw run.json at the
+      # repo root carries cleartext client_id/client_secret in request headers and is NEVER uploaded.
       - name: Upload report artifact
         if: ${{ always() && hashFiles('report/**') != '' }}
         uses: actions/upload-artifact@v4
         with:
           name: functional-test-report
-          path: |
-            report/**
-            run.json
+          path: report/**
 
       # Publish the HTML to gh-pages/functional/<app>/<run_number>/ (+ .../latest/) and expose the URL.
       # Reuses the orphan-clone/push pattern from pr-validation.yml so it works from any branch.
