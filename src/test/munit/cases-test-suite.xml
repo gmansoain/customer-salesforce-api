@@ -85,6 +85,25 @@ http://www.mulesoft.org/schema/mule/salesforce http://www.mulesoft.org/schema/mu
 		</munit:execution>
 	</munit:test>
 
+	<munit:test name="getCaseById-salesforce-fault-translated-to-404" description="GET /cases/{id}: when the by-id SOQL lookup FAILS with a Salesforce 'id does not resolve' fault (not-found / invalid-response), the flow translates it to APP:NOT_FOUND (CUST-RES-003 / 404) — matching PATCH/DELETE — instead of letting it fall through to the CUST-DEP-001 / 503 dependency-failure mapping." expectedErrorType="APP:NOT_FOUND">
+		<munit:behavior>
+			<munit-tools:mock-when processor="salesforce:query">
+				<munit-tools:with-attributes>
+					<munit-tools:with-attribute attributeName="doc:name" whereValue="Query Case By Id" />
+				</munit-tools:with-attributes>
+				<munit-tools:then-return>
+					<munit-tools:error typeId="SALESFORCE:INVALID_RESPONSE" />
+				</munit-tools:then-return>
+			</munit-tools:mock-when>
+		</munit:behavior>
+		<munit:execution>
+			<munit:set-event>
+				<munit:attributes value="#[output application/java --- { uriParams: { caseId: '500000000000000AAA' } }]" />
+			</munit:set-event>
+			<flow-ref name="getCaseById" doc:name="getCaseById" />
+		</munit:execution>
+	</munit:test>
+
 	<munit:test name="listCases-maps-and-sets-paging-headers" description="GET /cases: records are mapped to canonical and X-Total-Count / X-Offset / X-Limit are emitted.">
 		<munit:behavior>
 			<munit-tools:mock-when processor="salesforce:query">
