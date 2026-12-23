@@ -12,7 +12,7 @@
 	<!-- artifactId = Exchange app asset id = CloudHub app name = <api-name>-v<major>, distinct from the
 	     RAML spec asset `customer-salesforce-api` so the two don't collide in Exchange (rule app-02). -->
 	<artifactId>customer-salesforce-api-v1</artifactId>
-	<version>1.0.6</version>
+	<version>1.0.7</version>
 	<packaging>mule-application</packaging>
 
 	<!-- Clean base name (no -v1): CloudHub app name = ${project.name}-${api.version}, so keeping the
