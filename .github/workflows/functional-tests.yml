@@ -1,0 +1,211 @@
+name: Functional Tests (Postman)
+
+# Standalone functional-test workflow — runs the Postman functional suite against the DEPLOYED
+# CloudHub 2.0 app, independent of build/MUnit/deploy. Use it to iterate on the Postman run without
+# paying for a full deploy; once proven, the same step folds into deploy.yml (see plan P4).
+#
+# Collection source: the ONE monolithic collection lives in the Postman Cloud workspace; this job
+# pulls it by UID (POSTMAN_COLLECTION_UID) after `postman login` and scopes the run to this app's
+# folder with `--folder`. No per-app collection and nothing vendored into this repo — edit requests
+# in Postman, not here.
+#
+# Quality gate: the run's exit code is the gate (step "Run functional suite" records RESULT; the final
+# step re-exits it). The HTML report is built best-effort and never affects the gate. On failure a
+# Slack alert fires. Rollback remediation is a later iteration (see plan P4).
+#
+# No `on: push` (org rule app-05) — this is manual only.
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: Target environment (selects the GitHub Environment → its vars/secrets + approval gate)
+        type: choice
+        options:
+          - Sandbox
+          - Production
+        required: true
+      hostname:
+        description: Deployed base host override (e.g. my-app.xxx.cloudhub.io). Blank = use the APP_HOSTNAME env var.
+        type: string
+        required: false
+        default: ""
+      folder:
+        description: Folder to scope the run to. Blank = run the whole collection (the per-app collection case).
+        type: string
+        required: false
+        default: ""
+
+jobs:
+  functional-tests:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.target_env }}
+    permissions:
+      contents: write        # push the HTML report to gh-pages
+    # Serialize every gh-pages write across all workflows so pushes never race (shared with pr-validation).
+    concurrency:
+      group: gh-pages-write
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Postman CLI
+        run: curl -o- "https://dl-cli.pstmn.io/install/linux64.sh" | sh
+
+      - name: Login to Postman CLI
+        env:
+          POSTMAN_API_KEY: ${{ secrets.POSTMAN_API_KEY }}
+        run: |
+          set -euo pipefail
+          if [ -z "${POSTMAN_API_KEY:-}" ]; then
+            echo "::error::POSTMAN_API_KEY secret is not set — cannot pull the Cloud collection."
+            exit 1
+          fi
+          postman login --with-api-key "$POSTMAN_API_KEY"
+
+      # Build the Postman environment at runtime from GitHub vars/secrets (never committed, never in
+      # Cloud). jq encodes values safely. Keys match the {{...}} placeholders in the collection's
+      # requests (hostname-customer-salesforce-api, version_sapi, postman_client_id/secret).
+      - name: Build CI environment
+        env:
+          APP_HOSTNAME: ${{ inputs.hostname || vars.APP_HOSTNAME }}
+          POSTMAN_CLIENT_ID: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_ID }}
+          POSTMAN_CLIENT_SECRET: ${{ secrets.ANYPOINT_PLATFORM_CLIENT_SECRET }}
+        run: |
+          set -euo pipefail
+          if [ -z "${APP_HOSTNAME:-}" ]; then
+            echo "::error::No hostname — set the APP_HOSTNAME environment var or pass the 'hostname' input."
+            exit 1
+          fi
+          jq -n --arg h "$APP_HOSTNAME" --arg ci "$POSTMAN_CLIENT_ID" --arg cs "$POSTMAN_CLIENT_SECRET" \
+            '{name:"ci",values:[
+              {key:"hostname-customer-salesforce-api",value:$h,enabled:true},
+              {key:"version_sapi",value:"v1",enabled:true},
+              {key:"postman_client_id",value:$ci,enabled:true},
+              {key:"postman_client_secret",value:$cs,enabled:true}]}' > ci-env.json
+          echo "Environment built for host: $APP_HOSTNAME"
+
+      # Run the app's folder from the Cloud collection. The exit code is the gate; capture it without
+      # aborting so the report still builds/publishes. json reporter → run.json for the HTML report
+      # (available because we run by Cloud UID, not a local path). NO -x / --bail: we want a real
+      # non-zero exit and the full failure inventory.
+      - name: Run functional suite
+        env:
+          POSTMAN_COLLECTION_UID: ${{ vars.POSTMAN_COLLECTION_UID }}
+          FOLDER: ${{ inputs.folder }}
+        run: |
+          set -uo pipefail
+          if [ -z "${POSTMAN_COLLECTION_UID:-}" ]; then
+            echo "::error::POSTMAN_COLLECTION_UID repo var is not set — cannot resolve the Cloud collection."
+            exit 1
+          fi
+          # Per-app collection → run the whole thing. Pass --folder only to scope a multi-app collection.
+          folder_args=()
+          if [ -n "${FOLDER:-}" ]; then folder_args=(--folder "$FOLDER"); fi
+          set +e
+          postman collection run "$POSTMAN_COLLECTION_UID" \
+            "${folder_args[@]}" \
+            -e ci-env.json \
+            --reporters cli,json \
+            --reporter-json-export run.json
+          echo "RESULT=$?" >> "$GITHUB_ENV"
+          set -e
+
+      - name: Build HTML report
+        if: always()
+        env:
+          APP_NAME: customer-salesforce-api
+          TARGET_ENV: ${{ inputs.target_env }}
+          FOLDER: ${{ inputs.folder }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          mkdir -p report
+          python3 scripts/postman-report.py \
+            --input run.json \
+            --output "report/${APP_NAME}-test-report.html" \
+            --app "$APP_NAME" --env "$TARGET_ENV" --folder "${FOLDER:-(entire collection)}" \
+            --run-url "$RUN_URL" \
+            --result "${RESULT:-1}"
+
+      - name: Upload report artifact
+        if: ${{ always() && hashFiles('report/**') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: functional-test-report
+          path: |
+            report/**
+            run.json
+
+      # Publish the HTML to gh-pages/functional/<app>/<run_number>/ (+ .../latest/) and expose the URL.
+      # Reuses the orphan-clone/push pattern from pr-validation.yml so it works from any branch.
+      - name: Publish report to GitHub Pages
+        id: pages
+        if: ${{ always() && hashFiles('report/*.html') != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          APP_NAME: customer-salesforce-api
+          RUN_NUMBER: ${{ github.run_number }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          auth="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          gh="$(mktemp -d)/gh"
+          if git ls-remote --exit-code --heads "$auth" gh-pages >/dev/null 2>&1; then
+            git clone --quiet --single-branch --branch gh-pages "$auth" "$gh"
+          else
+            git clone --quiet --single-branch "$auth" "$gh"
+            git -C "$gh" checkout --orphan gh-pages
+            git -C "$gh" rm -rfq --cached . >/dev/null 2>&1 || true
+            find "$gh" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          fi
+          touch "$gh/.nojekyll"
+          base="functional/${APP_NAME}"
+          for sub in "${RUN_NUMBER}" "latest"; do
+            dest="$gh/${base}/${sub}"
+            rm -rf "$dest"; mkdir -p "$dest"
+            cp -R report/. "$dest/"
+          done
+          git -C "$gh" config user.name  "github-actions[bot]"
+          git -C "$gh" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$gh" add -A
+          if git -C "$gh" diff --cached --quiet; then
+            echo "No report changes to publish."
+          else
+            git -C "$gh" commit -qm "functional: ${APP_NAME} run #${RUN_NUMBER} @ ${SHA::7}"
+            git -C "$gh" push --quiet origin gh-pages
+          fi
+          url="https://${REPO%%/*}.github.io/${REPO##*/}/${base}/${RUN_NUMBER}/${APP_NAME}-test-report.html"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Report: $url"
+          echo "### Functional test report" >> "$GITHUB_STEP_SUMMARY"
+          echo "[$url]($url)" >> "$GITHUB_STEP_SUMMARY"
+
+      # Slack alert on failure (incoming webhook). Dependency-free JSON POST.
+      - name: Notify Slack on failure
+        if: ${{ always() && env.RESULT != '0' }}
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+          TARGET_ENV: ${{ inputs.target_env }}
+          FOLDER: ${{ inputs.folder }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          REPORT_URL: ${{ steps.pages.outputs.url }}
+        run: |
+          set -euo pipefail
+          if [ -z "${SLACK_WEBHOOK_URL:-}" ]; then
+            echo "::warning::SLACK_WEBHOOK_URL not set — skipping Slack notification."
+            exit 0
+          fi
+          text=":red_circle: *Functional tests FAILED* — customer-salesforce-api / ${TARGET_ENV}
+          Folder: \`${FOLDER}\`
+          Run: ${RUN_URL}
+          Report: ${REPORT_URL:-<no report published>}"
+          jq -n --arg t "$text" '{text:$t}' > slack.json
+          curl -sS -X POST -H 'Content-type: application/json' --data @slack.json "$SLACK_WEBHOOK_URL"
+
+      # The gate: re-exit the captured run result so the job reflects the functional outcome.
+      - name: Quality gate
+        if: always()
+        run: |
+          echo "Functional run exit code: ${RESULT:-<unset>}"
+          exit "${RESULT:-1}"
