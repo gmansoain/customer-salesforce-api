@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+          xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
+  <servers>
+    <!-- Dependency resolution AND Exchange publish, both via the Exchange maven facade (server id
+         anypoint-exchange-v3). This file is COMMITTED: it holds only ${env.*} references, never a
+         secret — Maven resolves ${env.MULE_CLIENT_ID}/${env.MULE_CLIENT_SECRET} from the deploy
+         job's env: at runtime. The parent-pom <distributionManagement> id is also anypoint-exchange-v3,
+         so this one <server> authenticates the `mvn clean deploy` publish too (Maven matches a
+         <server> to a repo by id). -->
+    <server>
+      <id>anypoint-exchange-v3</id>
+      <username>~~~Client~~~</username>
+      <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
+    </server>
+  </servers>
+</settings>

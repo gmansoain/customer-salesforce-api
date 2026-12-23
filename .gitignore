@@ -2,7 +2,10 @@ target/
 temp/
 .mule/
 .tooling/
-.maven/
+# .maven/ holds build state (ignored) EXCEPT the committed Exchange-auth settings.xml
+# (references-only, no secret — see .maven/settings.xml).
+.maven/*
+!.maven/settings.xml
 *.tooling*
 .classpath
 .project

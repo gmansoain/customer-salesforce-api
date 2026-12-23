@@ -51,35 +51,9 @@ jobs:
           path: ~/.m2/repository
           key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
           restore-keys: ${{ runner.os }}-maven-
-      - name: Write Maven settings (Exchange auth)
-        env:
-          MULE_CLIENT_ID: ${{ secrets.MULE_CLIENT_ID }}
-          MULE_CLIENT_SECRET: ${{ secrets.MULE_CLIENT_SECRET }}
-        run: |
-          mkdir -p .maven
-          cat > .maven/settings.xml <<'EOF'
-          <?xml version="1.0" encoding="UTF-8"?>
-          <settings xmlns="http://maven.apache.org/SETTINGS/1.0.0"
-                    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-                    xsi:schemaLocation="http://maven.apache.org/SETTINGS/1.0.0 http://maven.apache.org/xsd/settings-1.0.0.xsd">
-            <servers>
-              <!-- Dependency resolution from the Exchange maven facade. -->
-              <server>
-                <id>anypoint-exchange-v3</id>
-                <username>~~~Client~~~</username>
-                <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
-              </server>
-              <!-- Publish target: the org-scoped Exchange maven repo declared as the parent-pom's
-                   <distributionManagement> (id `exchange-server`). Same connected-app creds; without a
-                   <server> matching that id, `mvn clean deploy` uploads anonymously and Exchange returns 401. -->
-              <server>
-                <id>exchange-server</id>
-                <username>~~~Client~~~</username>
-                <password>${env.MULE_CLIENT_ID}~?~${env.MULE_CLIENT_SECRET}</password>
-              </server>
-            </servers>
-          </settings>
-          EOF
+      # Exchange auth comes from the COMMITTED .maven/settings.xml (server id anypoint-exchange-v3,
+      # references-only — ${env.MULE_CLIENT_ID}/${env.MULE_CLIENT_SECRET} are resolved by Maven from
+      # this step's env: at runtime). The mvn commands below pass it with -s .maven/settings.xml.
 
       # ── Provision the Salesforce JWT keystore onto the app classpath ──
       # salesforce-jwt.jks is git-ignored (.gitignore: *.jks) because it holds the connected-app
